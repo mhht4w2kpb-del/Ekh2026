@@ -1,0 +1,7 @@
+node_modules
+.netlify
+public/css/
+public/vendor/
+public/fonts/
+public/sw.js
+public/build-info.json

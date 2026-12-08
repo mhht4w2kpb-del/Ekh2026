@@ -1,0 +1,39 @@
+# تحديث من القالب
+# Copies the newest code from the public template into this repository. Netlify sees the new
+# commit and rebuilds the site; the data lives in Netlify's database, so nothing personal changes.
+# Run it from the app (Settings ← التحديثات) or here: Actions ← تحديث من القالب ← Run workflow.
+name: تحديث من القالب
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    # the template itself has nothing to update from
+    if: github.repository != 'Salshammre/mizaniyati'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get this repository
+        uses: actions/checkout@v4
+
+      - name: Get the newest template
+        run: git clone --depth 1 https://github.com/Salshammre/mizaniyati.git "$RUNNER_TEMP/template"
+
+      - name: Copy the template over this copy
+        # .git and .github stay as they are: GitHub doesn't let a workflow change workflow files
+        run: rsync -a --checksum --delete --exclude '.git/' --exclude '.github/' "$RUNNER_TEMP/template/" ./
+
+      - name: Save the update
+        run: |
+          if git diff --quiet && [ -z "$(git status --porcelain)" ]; then
+            echo "Already on the newest version."
+            exit 0
+          fi
+          git config user.name "mizaniyati-update"
+          git config user.email "mizaniyati-update@users.noreply.github.com"
+          git add -A
+          git commit -m "تحديث من القالب: $(cat VERSION)"
+          git push

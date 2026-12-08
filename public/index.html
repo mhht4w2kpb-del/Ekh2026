@@ -1,0 +1,1183 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+  <meta name="author" content="صالح الشمري">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0e1412">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ميزانيتي">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="icon" href="/icon-192.png">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}[hidden]{display:none!important}</style>
+<title>ميزانيتي الذكية</title>
+<script src="/js/theme.js"></script>
+<link rel="stylesheet" href="/css/app.css">
+
+</head>
+<body>
+<div dir="rtl" lang="ar" class="min-h-screen pb-16">
+  <!-- Toast -->
+  <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 hidden items-center gap-3 bg-emerald-500 text-slate-950 px-4 py-2.5 rounded-xl shadow-lg text-sm font-bold max-w-[92vw]">
+    <span id="toast-msg"></span>
+    <button id="toast-undo" type="button" class="hidden px-2 py-0.5 rounded-lg bg-slate-950/20 hover:bg-slate-950/30 text-xs font-bold">تراجع</button>
+  </div>
+
+  <!-- Recovery code (shown once) -->
+  <div id="recovery-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 p-4" role="dialog" aria-modal="true" aria-labelledby="recovery-title">
+    <div class="surface-card rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <h3 id="recovery-title" class="text-lg font-bold text-white">احفظ رمز الاسترداد</h3>
+      <p class="text-sm text-slate-300 leading-relaxed">هذا الرمز يرجّع لك الوصول لبياناتك لو ضاع جوالك أو مسحت المتصفح. يظهر مرة وحدة فقط، ولا أحد يقدر يستعيده لك. احفظه في تطبيق الملاحظات المقفل أو مدير كلمات المرور.</p>
+      <div class="bg-[#0b0f0e] rounded-xl p-3 border border-amber-500/30 flex items-center justify-between gap-2">
+        <code id="recovery-code" class="text-xs text-amber-200 ltr-input break-all min-w-0"></code>
+        <button type="button" id="recovery-copy" class="px-2.5 py-1 rounded-lg bg-amber-400 text-slate-950 text-xs font-bold shrink-0">نسخ</button>
+      </div>
+      <label class="flex items-center gap-2 text-sm text-slate-200"><input id="recovery-saved" type="checkbox" class="w-4 h-4 accent-emerald-500">حفظت الرمز في مكان آمن</label>
+      <button id="recovery-close" type="button" disabled class="w-full py-2.5 rounded-xl bg-emerald-500 disabled:opacity-40 text-slate-950 text-sm font-bold">متابعة</button>
+    </div>
+  </div>
+
+  <!-- Transaction editor -->
+  <div id="tx-editor" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 p-4" role="dialog" aria-modal="true" aria-labelledby="te-title">
+    <form id="tx-editor-form" class="surface-card rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-3">
+      <h3 id="te-title" class="text-base font-bold text-white">تعديل العملية</h3>
+      <div class="grid grid-cols-2 gap-2.5">
+        <div><label for="te-kind" class="block text-xs text-slate-400 mb-1">النوع</label>
+          <select id="te-kind" class="w-full rounded-xl border border-[#263530] bg-[#0e1412] text-white px-3 py-2 text-sm"><option value="out">سحب / شراء</option><option value="in">إيداع</option><option value="transfer">تحويل بين حساباتي</option></select></div>
+        <div><label for="te-amount" class="block text-xs text-slate-400 mb-1">المبلغ (ر.س)</label>
+          <input id="te-amount" type="number" step="0.01" min="0.01" required class="w-full rounded-xl border border-[#263530] bg-[#0e1412] text-white px-3 py-2 text-sm num" /></div>
+        <div><label for="te-date" class="block text-xs text-slate-400 mb-1">التاريخ</label>
+          <input id="te-date" type="date" required class="w-full rounded-xl border border-[#263530] bg-[#0e1412] text-white px-3 py-2 text-sm num" /></div>
+        <div><label for="te-card" class="block text-xs text-slate-400 mb-1">البطاقة</label>
+          <select id="te-card" class="w-full rounded-xl border border-[#263530] bg-[#0e1412] text-white px-3 py-2 text-sm"></select></div>
+        <div class="col-span-2"><label for="te-merchant" class="block text-xs text-slate-400 mb-1">المحل أو الوصف</label>
+          <input id="te-merchant" type="text" maxlength="60" class="w-full rounded-xl border border-[#263530] bg-[#0e1412] text-white px-3 py-2 text-sm" /></div>
+        <div><label for="te-account" class="block text-xs text-slate-400 mb-1">الحساب</label>
+          <select id="te-account" class="w-full rounded-xl border border-[#263530] bg-[#0e1412] text-white px-3 py-2 text-sm"></select></div>
+        <div id="te-to-wrap"><label for="te-to" class="block text-xs text-slate-400 mb-1">إلى الحساب</label>
+          <select id="te-to" class="w-full rounded-xl border border-[#263530] bg-[#0e1412] text-white px-3 py-2 text-sm"></select></div>
+        <div id="te-cat-wrap"><label for="te-category" class="block text-xs text-slate-400 mb-1">الفئة</label>
+          <select id="te-category" class="w-full rounded-xl border border-[#263530] bg-[#0e1412] text-white px-3 py-2 text-sm"></select></div>
+        <div id="te-bucket-wrap"><label for="te-bucket" class="block text-xs text-slate-400 mb-1">الصندوق</label>
+          <select id="te-bucket" class="w-full rounded-xl border border-[#263530] bg-[#0e1412] text-white px-3 py-2 text-sm"></select></div>
+        <div id="te-budget-wrap" class="col-span-2 hidden"><label for="te-budget" class="block text-xs text-slate-400 mb-1">الميزانية</label>
+          <select id="te-budget" class="w-full rounded-xl border border-[#263530] bg-[#0e1412] text-white px-3 py-2 text-sm"></select></div>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300">
+        <label class="flex items-center gap-2"><input id="te-refund" type="checkbox" class="w-4 h-4 accent-emerald-500"><span>أنتظر يرجع لي هالمبلغ (استرجاع)</span></label>
+        <button type="button" id="te-split" class="px-2.5 py-1 rounded-lg bg-white/10 text-white text-[11px] font-bold">تقسيم على تصنيفين</button>
+      </div>
+      <div id="te-split-form" class="hidden surface-soft rounded-xl p-2.5 space-y-2">
+        <p class="text-[11px] text-slate-400">مثلاً فاتورة بنده 400: اكتب 100 منظفات، ويبقى 300 بتصنيفها الحالي.</p>
+        <div class="grid grid-cols-3 gap-2">
+          <input id="te-split-amt" type="number" step="0.01" min="0.01" inputmode="decimal" placeholder="مبلغ الجزء" aria-label="مبلغ الجزء الثاني" class="rounded-lg border border-[#263530] bg-[#0e1412] text-white px-2 py-1.5 text-xs num" />
+          <select id="te-split-cat" aria-label="تصنيف الجزء الثاني" class="rounded-lg border border-[#263530] bg-[#0e1412] text-white px-2 py-1.5 text-xs"></select>
+          <button type="button" id="te-split-do" class="rounded-lg bg-emerald-500 text-slate-950 text-xs font-bold">قسّم</button>
+        </div>
+      </div>
+      <label id="te-remember-wrap" class="flex items-start gap-2 text-xs text-slate-300"><input id="te-remember" type="checkbox" class="w-4 h-4 mt-0.5 accent-emerald-500"><span>تذكّر الاسم والتصنيف لكل عمليات «<span id="te-remember-name" class="text-white"></span>» الجاية، وغيّر الاسم في العمليات السابقة بعد<span class="block text-[11px] text-slate-500 mt-0.5">لو الرسالة تكتب اسم غير اسم المحل الحقيقي، اكتب الاسم الصح فوق وعلّم هنا</span></span></label>
+      <div class="flex gap-2 justify-end pt-1">
+        <button id="te-cancel" type="button" class="px-4 py-2 rounded-xl text-sm bg-slate-800 text-slate-200">إلغاء</button>
+        <button type="submit" class="px-4 py-2 rounded-xl text-sm font-bold bg-emerald-500 text-slate-950">حفظ</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Confirm modal -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 p-4">
+    <div class="surface-card rounded-2xl max-w-sm w-full p-6 shadow-2xl">
+      <h3 id="confirm-title" class="text-lg font-bold text-white mb-2">تأكيد الإجراء</h3>
+      <p id="confirm-desc" class="text-sm text-slate-300 mb-5 whitespace-pre-line max-h-[50vh] overflow-y-auto"></p>
+      <div class="flex gap-2 justify-end">
+        <button id="confirm-cancel" type="button" class="px-4 py-2 rounded-xl text-sm font-medium bg-slate-800 text-slate-200 hover:bg-slate-700 transition">إلغاء</button>
+        <button id="confirm-ok" type="button" class="px-4 py-2 rounded-xl text-sm font-bold bg-rose-600 text-white hover:bg-rose-500 transition">تأكيد</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header class="bg-[#0e1412]/95 backdrop-blur-md border-b border-[#1f2b27] sticky sticky-top z-30">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 flex-1 min-w-0 sm:flex-none">
+        <div class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center">
+          <i data-lucide="wallet" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <h1 class="lux-title text-base text-white leading-tight">ميزانيتي الذكية</h1>
+          <p id="sync-status" class="text-xs text-emerald-400/80 truncate">جارٍ التحميل…</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btn-notes" type="button" class="relative w-9 h-9 rounded-xl bg-white/5 hover:bg-white/10 border border-[#1f2b27] text-slate-200 flex items-center justify-center" aria-label="التنبيهات"><i data-lucide="bell" class="w-5 h-5"></i><span id="notes-badge" class="hidden absolute -top-1 -left-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold items-center justify-center num"></span></button>
+        <button id="btn-theme" type="button" class="w-9 h-9 rounded-xl bg-white/5 hover:bg-white/10 border border-[#1f2b27] text-slate-200 flex items-center justify-center" aria-label="المظهر"><i data-lucide="sun-moon" class="w-5 h-5"></i></button>
+        <button id="btn-settings" type="button" class="w-9 h-9 rounded-xl bg-white/5 hover:bg-white/10 border border-[#1f2b27] text-slate-200 flex items-center justify-center" aria-label="الإعدادات"><i data-lucide="settings" class="w-5 h-5"></i></button>
+      </div>
+      <nav class="top-tabs flex items-center gap-1 bg-[#131917] border border-[#1f2b27] p-1 rounded-xl overflow-x-auto no-scrollbar max-w-full" aria-label="التنقل الرئيسي">
+        <button type="button" data-tab="dashboard" class="tab-btn active px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition flex items-center gap-1.5"><i data-lucide="layout-dashboard" class="w-4 h-4"></i><span>الرئيسية</span></button>
+        <button type="button" data-tab="sms" class="tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-300 hover:text-white whitespace-nowrap transition flex items-center gap-1.5"><i data-lucide="message-square-plus" class="w-4 h-4"></i><span>الرسائل والعمليات</span></button>
+        <button type="button" data-tab="cats" class="tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-300 hover:text-white whitespace-nowrap transition flex items-center gap-1.5"><i data-lucide="layout-grid" class="w-4 h-4"></i><span>التصنيفات</span></button>
+        <button type="button" data-tab="assistant" class="tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-300 hover:text-white whitespace-nowrap transition flex items-center gap-1.5"><i data-lucide="sparkles" class="w-4 h-4"></i><span>المساعد</span></button>
+        <button type="button" data-tab="wallet" class="tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-300 hover:text-white whitespace-nowrap transition flex items-center gap-1.5"><i data-lucide="landmark" class="w-4 h-4"></i><span>المحفظة</span></button>
+        <button type="button" data-tab="insights" class="tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-300 hover:text-white whitespace-nowrap transition flex items-center gap-1.5"><i data-lucide="activity" class="w-4 h-4"></i><span>الأنماط</span></button>
+        <button type="button" data-tab="goals" class="tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-300 hover:text-white whitespace-nowrap transition flex items-center gap-1.5"><i data-lucide="target" class="w-4 h-4"></i><span>الديون والأهداف</span></button>
+        <button type="button" data-tab="plan" class="tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-300 hover:text-white whitespace-nowrap transition flex items-center gap-1.5"><i data-lucide="sliders-horizontal" class="w-4 h-4"></i><span>الخطة</span></button>
+        <button type="button" data-tab="bank" class="tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-300 hover:text-white whitespace-nowrap transition flex items-center gap-1.5"><i data-lucide="link" class="w-4 h-4"></i><span>ربط البنك</span></button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-5xl mx-auto px-4 pt-5 space-y-5">
+    <span id="period-home" hidden></span>
+    <!-- Budget period bar (on the home tab it sits under the greeting and the ring) -->
+    <section id="period-bar" class="surface-card rounded-2xl p-3 sm:p-4 space-y-3" aria-label="فترة الميزانية">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-1 bg-[#0e1412] p-1 rounded-xl overflow-x-auto no-scrollbar max-w-full" role="radiogroup" aria-label="نوع الفترة" id="period-types">
+          <button type="button" data-period="daily" class="period-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-300 whitespace-nowrap">يومي</button>
+          <button type="button" data-period="weekly" class="period-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-300 whitespace-nowrap">أسبوعي</button>
+          <button type="button" data-period="monthly" class="period-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-300 whitespace-nowrap">شهري</button>
+          <button type="button" data-period="quarterly" class="period-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-300 whitespace-nowrap">ربع سنوي</button>
+          <button type="button" data-period="semiannual" class="period-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-300 whitespace-nowrap">نصف سنوي</button>
+          <button type="button" data-period="annual" class="period-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-300 whitespace-nowrap">سنوي</button>
+          <button type="button" data-period="custom" class="period-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-300 whitespace-nowrap">مخصص</button>
+        </div>
+        <button id="btn-open-spend" type="button" class="px-3 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 text-xs font-bold whitespace-nowrap">📊 لوحة الصرف</button>
+        <div class="flex items-center gap-2" id="period-nav">
+          <button id="period-prev" type="button" class="w-8 h-8 rounded-lg bg-[#1c2623] hover:bg-[#263530] text-white flex items-center justify-center" aria-label="الفترة السابقة"><i data-lucide="chevron-right" class="w-4 h-4"></i></button>
+          <div class="text-center min-w-[170px]">
+            <div id="period-label" class="text-sm font-bold text-white num"></div>
+            <div id="period-sub" class="text-[11px] text-slate-400"></div>
+          </div>
+          <button id="period-next" type="button" class="w-8 h-8 rounded-lg bg-[#1c2623] hover:bg-[#263530] text-white flex items-center justify-center" aria-label="الفترة التالية"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>
+          <button id="period-today" type="button" class="hidden px-2.5 py-1.5 rounded-lg bg-emerald-500/15 text-emerald-300 text-xs font-semibold">الحالية</button>
+        </div>
+      </div>
+      <div id="custom-range" class="hidden flex flex-wrap items-center gap-2 text-xs">
+        <label for="custom-start" class="text-slate-400">من</label>
+        <input id="custom-start" type="date" class="rounded-lg border border-[#263530] bg-[#0e1412] text-white px-2.5 py-1.5 num" />
+        <label for="custom-end" class="text-slate-400">إلى</label>
+        <input id="custom-end" type="date" class="rounded-lg border border-[#263530] bg-[#0e1412] text-white px-2.5 py-1.5 num" />
+      </div>
+    </section>
+
+
+
+
+
+
+
+
+
+
+
+    <!-- Same purchase from Wallet and the bank SMS? The owner decides -->
+
+
+
+
+
+    <!-- Questions waiting for an answer: one at a time, so the page stays calm -->
+    <div id="asks" class="hidden space-y-2">
+      <div class="flex items-center justify-between px-1 text-[11px]"><span id="asks-count" class="font-bold text-amber-200"></span><button type="button" id="asks-next" class="text-slate-300 hover:text-white">التالي ›</button></div>
+      <div id="asks-body">
+    <!-- Copies made from an older template still carry its sample numbers -->
+    <div id="legacy-ask" class="hidden rounded-2xl bg-amber-500/10 border border-amber-500/35 p-4 space-y-2">
+      <div class="text-sm font-bold text-white">فيه بيانات تجريبية</div>
+      <p id="legacy-text" class="text-xs text-slate-300"></p>
+      <div class="flex flex-wrap gap-2"><button id="btn-legacy-clean" type="button" class="px-3 py-1.5 rounded-lg bg-amber-400 text-slate-950 text-xs font-bold">شيلها وابدأ بأسئلتي</button>
+        <button id="btn-legacy-keep" type="button" class="px-3 py-1.5 rounded-lg bg-white/10 text-white text-xs">خلّها</button></div>
+    </div>
+    <!-- New period: what was left from the previous one? -->
+    <div id="carry-ask" class="hidden rounded-2xl bg-emerald-500/10 border border-emerald-500/30 p-4 space-y-2">
+      <div class="text-sm font-bold text-white">بداية فترة جديدة</div>
+      <p class="text-xs text-slate-300">كم تبقى معك من الفترة اللي فاتت؟ ينضاف لإجمالي المبالغ، والدخل يظل الراتب (مثلاً الراتب 10,000 + المتبقي 3,000 = إجمالي 13,000).</p>
+      <div class="flex flex-wrap gap-2"><input id="carry-input" type="number" inputmode="decimal" min="0" step="0.01" placeholder="المبلغ" class="w-32 rounded-lg border border-[#263530] bg-[#0e1412] text-white px-2.5 py-1.5 text-sm num">
+        <button id="btn-carry-save" type="button" class="px-3 py-1.5 rounded-lg bg-emerald-500 text-slate-950 text-xs font-bold">احفظ</button>
+        <button id="btn-carry-none" type="button" class="px-3 py-1.5 rounded-lg bg-white/10 text-white text-xs">ما تبقى شي</button></div>
+    </div>
+    <!-- Fresh copy: no income or plan yet -->
+    <div id="start-banner" class="hidden rounded-2xl bg-emerald-500/10 border border-emerald-500/30 p-4 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex-1 min-w-[12rem]"><div class="text-sm font-bold text-white">ابدأ بإعداد ميزانيتك</div>
+        <p class="text-xs text-slate-300 mt-0.5">اكتب راتبك (أو اختر دخل متغير)، ويوم الراتب، والحد اليومي والأسبوعي، والتزاماتك الثابتة. تقدر تعدّلها كلها بعدين من ⚙️.</p></div>
+      <button id="btn-start-setup" type="button" class="px-3 py-1.5 rounded-lg bg-emerald-500 text-slate-950 text-xs font-bold">ابدأ</button>
+    </div>
+    <!-- A newer version of the template is out (friends' copies only) -->
+    <div id="update-banner" class="hidden rounded-2xl bg-violet-500/10 border border-violet-500/30 p-4 flex flex-wrap items-center justify-between gap-3">
+      <p id="update-text" class="text-xs text-violet-100/90 flex-1 min-w-[12rem]"></p>
+      <div class="flex gap-2"><button id="btn-update-now" type="button" class="px-3 py-1.5 rounded-lg bg-violet-500 text-white text-xs font-bold">تحديث</button>
+        <button id="btn-update-later" type="button" class="px-3 py-1.5 rounded-lg bg-white/10 text-white text-xs">لاحقاً</button></div>
+    </div>
+    <!-- Monthly: share the shop categories you chose (names and categories only) -->
+    <div id="share-ask" class="hidden rounded-2xl bg-sky-500/10 border border-sky-500/30 p-4 flex flex-wrap items-center justify-between gap-3">
+      <p id="share-ask-text" class="text-xs text-sky-100/90 flex-1 min-w-[12rem]"></p>
+      <div class="flex gap-2"><button id="btn-share-now" type="button" class="px-3 py-1.5 rounded-lg bg-sky-500 text-slate-950 text-xs font-bold">شارك</button>
+        <button id="btn-share-later" type="button" class="px-3 py-1.5 rounded-lg bg-white/10 text-white text-xs">مو الحين</button></div>
+    </div>
+    <!-- Shops the app couldn't classify from their name: asked once, remembered -->
+    <div id="noshop-ask" class="hidden rounded-2xl bg-sky-500/10 border border-sky-500/30 p-4 space-y-2"></div>
+    <div id="cat-questions" class="hidden rounded-2xl bg-emerald-500/10 border border-emerald-500/30 p-4 space-y-2"></div>
+    <div id="pair-review" class="hidden rounded-2xl bg-violet-500/10 border border-violet-500/35 p-4 space-y-2"></div>
+    <div id="dup-review" class="hidden rounded-2xl bg-sky-500/10 border border-sky-500/35 p-4 space-y-2"></div>
+    <!-- Guard banner -->
+    <div id="guard-banner" class="hidden rounded-2xl bg-amber-500/15 border border-amber-500/40 p-4 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-start gap-3">
+        <div class="w-9 h-9 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0"><i data-lucide="shield-alert" class="w-5 h-5"></i></div>
+        <div>
+          <div class="text-sm font-bold text-amber-300">تنبيه الحارس: احتمال خصم مكرر</div>
+          <p id="guard-msg" class="text-xs text-amber-100/80 mt-0.5"></p>
+        </div>
+      </div>
+      <button id="btn-dismiss-guard" type="button" class="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 text-xs font-semibold transition">تجاهل التنبيه</button>
+    </div>
+      <div id="bnpl-ask" class="hidden rounded-2xl bg-violet-500/10 border border-violet-500/30 p-4 space-y-2 text-xs"></div>
+      </div>
+    </div>
+    <div id="budgets-strip" class="hidden flex gap-2 overflow-x-auto no-scrollbar"></div>
+    <!-- TAB: DASHBOARD -->
+    <section id="view-dashboard" class="space-y-5">
+      <!-- Hero: greeting, money left, today's ring -->
+      <div id="lux-hero" class="lux-hero" data-home="hero">
+        <div class="lux-hello lux-title" id="lux-hello">مساء الخير</div>
+        <div class="lux-meta"><i data-lucide="banknote"></i><span id="lux-left"></span></div>
+        <div class="lux-meta"><i data-lucide="calendar-days"></i><span id="lux-payday"></span></div>
+        <button type="button" id="lux-ring" class="lux-ring block" aria-label="تفاصيل مصروف اليوم">
+          <svg id="lux-ring-svg" viewBox="0 0 240 240" aria-hidden="true"></svg>
+          <div class="c"><div class="lbl" id="lux-ring-lbl">باقي لك اليوم</div><div class="big lux-num" id="lux-ring-big">0</div><div class="sub num" id="lux-ring-sub"></div></div>
+        </button>
+        <div class="lux-chips" id="lux-chips"></div>
+      </div>
+      <!-- Today on a line from morning to midnight -->
+      <div id="lux-day" class="lux-card p-5" data-home="day">
+        <div class="flex items-center justify-between gap-2"><h2 class="lux-title text-lg lux-ink">يومك بالساعات</h2><span id="lux-day-count" class="text-xs lux-mute"></span></div>
+        <div id="lux-day-tip" class="text-center mt-3 min-h-[26px]"></div>
+        <div class="lux-line" id="lux-day-line"></div>
+        <div class="lux-hours"><span>نص الليل</span><span>٦ الصبح</span><span>الظهر</span><span>٦ المغرب</span><span>نص الليل</span></div>
+      </div>
+      <!-- Short report: today, this week, this month -->
+      <div id="lux-report-card" data-home="report">
+        <div class="flex items-center justify-between gap-2 mb-2 px-1"><h2 class="lux-title text-lg lux-ink">تقريرك</h2><span class="text-xs lux-mute">اضغط وتشوف التفاصيل</span></div>
+        <div id="lux-report" class="grid grid-cols-3 gap-2"></div>
+      </div>
+      <!-- Latest transactions -->
+      <div id="lux-recent-card" data-home="recent">
+        <div class="flex items-center justify-between gap-2 mb-2 px-1"><h2 class="lux-title text-lg lux-ink">آخر العمليات</h2><button type="button" id="lux-recent-all" class="lux-link">الكل ‹</button></div>
+        <div id="lux-recent" class="lux-card px-4 py-1"></div>
+      </div>
+      <!-- Daily allowance card -->
+      <div id="daily-card" data-home="pots" class="lux-card p-5 space-y-4">
+        <div class="hidden flex-wrap items-start justify-between gap-4">
+          <div class="space-y-1">
+            <div class="inline-flex items-center gap-1.5 text-xs text-emerald-400 font-semibold"><i data-lucide="sun" class="w-4 h-4"></i><span>مصروف اليوم</span></div>
+            <div class="flex items-baseline gap-2">
+              <span id="daily-rem-today" class="text-3xl font-bold text-white num">0.00</span>
+              <span id="daily-rem-label" class="text-sm text-slate-300">ر.س متبقية اليوم</span>
+            </div>
+            <p id="daily-meta-today" class="text-xs text-slate-400 num"></p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            
+            <button id="btn-quick-log-shortcut" type="button" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white font-medium text-xs sm:text-sm transition flex items-center gap-1.5"><i data-lucide="plus" class="w-4 h-4"></i><span>تسجيل عملية</span></button>
+          </div>
+        </div>
+        <div class="hidden w-full bg-white/10 rounded-full h-2.5 overflow-hidden"><div id="daily-bar-today" class="bg-emerald-400 h-full rounded-full transition-all duration-300" style="width:0%"></div></div>
+        <details class="group rounded-xl bg-emerald-500/10 border border-emerald-500/25 p-3 space-y-1">
+          <summary class="flex items-center justify-between gap-2 cursor-pointer list-none">
+            <div class="flex items-center gap-1.5 text-sm font-bold text-white"><i data-lucide="piggy-bank" class="w-4 h-4 text-emerald-300"></i>الفائض اليومي <span class="text-slate-500 text-xs transition group-open:rotate-90" aria-hidden="true">‹</span></div>
+            <span id="surplus-balance" class="text-xl font-bold num text-emerald-300"></span>
+          </summary>
+          <div id="surplus-yesterday" class="text-xs text-emerald-200 num"></div>
+          <div id="surplus-today" class="text-xs text-slate-200 num"></div>
+          <div id="surplus-detail" class="text-[11px] text-slate-400 num"></div>
+          <p class="text-[11px] text-slate-500">اللي يتبقى من حد اليوم يترحّل لحاله آخر كل يوم، ويغطي الأيام اللي تتجاوز فيها. يبدأ من جديد مع كل راتب.</p>
+        </details>
+        <div id="week-box" class="rounded-xl bg-amber-500/10 border border-amber-500/25 p-3 space-y-1">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5 text-sm font-bold text-white"><i data-lucide="calendar-range" class="w-4 h-4 text-amber-300"></i><span id="week-title" class="whitespace-nowrap">الأسبوعي</span></div>
+            <span id="week-left" class="text-xl font-bold num text-amber-200"></span>
+          </div>
+          <div id="week-meta" class="text-xs text-amber-100/90 num"></div>
+          <div id="week-hint" class="text-[11px] text-slate-400 num"></div>
+        </div>
+        <div id="recovery-strip" class="hidden rounded-xl bg-rose-500/15 border border-rose-500/30 p-3 flex flex-wrap items-center justify-between gap-2">
+          <div class="text-xs text-rose-200"><strong>خطة التعافي:</strong> <span id="recovery-text"></span></div>
+          <div class="flex items-center gap-1.5">
+            <span class="text-[11px] text-rose-300">توزيع على:</span>
+            <button type="button" data-recovery-days="5" class="rec-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-rose-500/20 text-rose-100">5 أيام</button>
+            <button type="button" data-recovery-days="10" class="rec-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-rose-500 text-white">10 أيام</button>
+          </div>
+        </div>
+      </div>
+      <!-- Today at a glance: what falls due, the balance before payday, alerts, the week; details one tap away -->
+      <div id="today-card" data-home="today" class="hidden surface-card rounded-2xl p-4 space-y-2">
+        <div class="text-sm font-bold text-white">اليوم بنظرة</div>
+    <!-- Monthly obligations due within three days -->
+    <div id="due-soon" class="hidden space-y-1"></div>
+    <!-- Worked out from the transactions: balance before payday, unusual spending, Tabby/Tamara, refunds, the week -->
+    <div id="smart-box" class="space-y-2"></div>
+      </div>
+      <!-- Bills due -->
+      <div id="claims-card" class="hidden rounded-2xl border border-amber-400/30 bg-amber-500/5 p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-bold text-white">مطالبات مستحقة</h2>
+            <p class="text-[11px] text-slate-400">فواتير وأقساط ومخالفات وصلتك رسائلها. ما تُحسب صرفاً لين تدفعها.</p>
+          </div>
+          <span id="claims-total" class="text-lg font-bold text-amber-200 num shrink-0"></span>
+        </div>
+        <div id="claims-list" class="space-y-2"></div>
+      </div>
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3" data-home="kpis">
+        <div class="surface-card rounded-2xl p-4">
+          <div class="text-xs text-slate-400 mb-1">الدخل للفترة</div>
+          <div id="kpi-salary" class="text-xl sm:text-2xl font-bold text-white num"></div>
+          <div id="kpi-income-sub" class="text-xs text-emerald-400 mt-1 num"></div>
+        </div>
+        <div class="surface-card rounded-2xl p-4">
+          <div class="text-xs text-slate-400 mb-1">الالتزامات للفترة</div>
+          <div id="kpi-fixed" class="text-xl sm:text-2xl font-bold text-white num"></div>
+          <div id="kpi-fixed-pct" class="text-xs text-slate-400 mt-1 num"></div>
+        </div>
+        <div class="surface-card rounded-2xl p-4">
+          <div id="kpi-savings-title" class="text-xs text-slate-400 mb-1">الادخار المتوقع للفترة</div>
+          <div id="kpi-savings" class="text-xl sm:text-2xl font-bold text-emerald-400 num"></div>
+          <div id="kpi-savings-sub" class="text-xs text-slate-400 mt-1 num"></div>
+        </div>
+        <div class="surface-card rounded-2xl p-4">
+          <div id="kpi-runway-title" class="text-xs text-slate-400 mb-1">بتوصل لنهاية الفترة؟</div>
+          <div id="kpi-runway-status" class="text-lg sm:text-xl font-bold text-emerald-400"></div>
+          <div id="kpi-spent" class="text-xs text-slate-400 mt-1 num"></div>
+          <div id="kpi-tx-count" class="text-[11px] text-slate-500 mt-0.5"></div>
+        </div>
+      </div>
+
+      <!-- Everything available this period: income + what was left from the previous one -->
+      <div class="surface-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3" data-home="total">
+        <div>
+          <div class="text-xs text-slate-400 mb-1">إجمالي المبالغ للفترة</div>
+          <div id="kpi-total" class="text-xl sm:text-2xl font-bold text-white num"></div>
+          <div id="kpi-total-sub" class="text-xs text-slate-400 mt-1 num"></div>
+          <div id="kpi-left" class="hidden mt-2 pt-2 border-t border-white/10 space-y-1 text-[11px] text-slate-300"></div>
+        </div>
+        <button type="button" id="btn-carry" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-white text-xs">المتبقي من قبل</button>
+      </div>
+
+
+
+
+
+
+
+
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4" data-home="pockets">
+        <div class="lg:col-span-2 grid grid-cols-2 gap-2 sm:gap-3" id="pockets-grid"></div>
+        <details id="chart-card" class="group col-span-full lg:col-span-1 surface-card rounded-2xl p-4">
+          <summary class="flex items-center justify-between cursor-pointer list-none">
+            <h2 class="text-sm font-bold text-white">توزيع دخل الفترة <span class="text-slate-500 text-xs inline-block transition group-open:rotate-90" aria-hidden="true">‹</span></h2>
+            <span id="chart-salary-lbl" class="text-xs text-slate-400 num"></span>
+          </summary>
+          <div class="relative h-56 w-full"><canvas id="budget-chart"></canvas></div>
+          <div id="chart-legend" class="mt-3 grid grid-cols-2 gap-1.5 text-xs text-slate-300"></div>
+        </details>
+      </div>
+        <!-- Sale season coming or on now -->
+    <div id="season-alert" class="hidden rounded-2xl bg-fuchsia-500/10 border border-fuchsia-500/35 p-4 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-start gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-fuchsia-500/20 text-fuchsia-300 flex items-center justify-center shrink-0"><i data-lucide="tag" class="w-5 h-5"></i></div>
+        <p id="season-alert-text" class="text-xs text-fuchsia-100/90"></p>
+      </div>
+      <button id="btn-season-open" type="button" class="px-3 py-1.5 rounded-lg bg-fuchsia-500/20 hover:bg-fuchsia-500/30 text-fuchsia-100 text-xs font-bold">قائمة المشتريات</button>
+    </div>
+      <button type="button" id="btn-home-custom" class="w-full rounded-2xl border border-dashed p-4 flex items-center justify-between gap-2" style="border-color:var(--lux-line)">
+        <span class="flex items-center gap-2 lux-ink font-semibold"><i data-lucide="sliders-horizontal" class="w-5 h-5 lux-gold"></i>خصّص رئيسيتك</span><span class="text-xs lux-mute">وش يطلع وش يختفي ‹</span></button>
+    </section>
+
+    <!-- TAB: CATEGORIES -->
+    <section id="view-cats" class="hidden space-y-5">
+      <div class="flex items-end justify-between gap-3">
+        <div><h2 class="lux-title text-3xl lux-ink">وين راحت فلوسك</h2><p id="cats-sub" class="text-sm lux-mute mt-1 num"></p></div>
+        <button type="button" id="cats-edit" class="lux-icon" style="--c:var(--lux-em)" aria-label="تعديل التصنيفات"><i data-lucide="sliders-horizontal"></i></button>
+      </div>
+      <div class="lux-seg" id="cats-mode"><button type="button" data-cats-mode="cat" class="on">التصنيف</button><button type="button" data-cats-mode="bucket">التوزيع</button></div>
+      <p id="cats-explain" class="text-xs lux-mute px-1 -mt-2"></p>
+      <div id="cats-grid" class="lux-cats"></div>
+    </section>
+
+    <!-- TAB: SMS & TRANSACTIONS -->
+    <section id="view-sms" class="hidden space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="surface-card rounded-2xl p-5 space-y-3 min-w-0">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-bold text-white">رسائل البنك والإشعارات</h2>
+              <p class="text-xs text-slate-400">الصق رسالة أو عدة رسائل سحب وإيداع، أو ارفع لقطة شاشة للإشعارات</p>
+            </div>
+            <i data-lucide="scan-text" class="w-5 h-5 text-emerald-400 shrink-0"></i>
+          </div>
+          <label for="sms-input" class="sr-only">نص الرسائل</label>
+          <textarea id="sms-input" rows="4" placeholder="مثال: شراء عبر Apple Pay بمبلغ 48.50 SAR لدى HUNGERSTATION بطاقة *3303&#10;&#10;إيداع حوالة واردة بمبلغ 1,200.00 ريال من أحمد" class="w-full rounded-xl border border-[#263530] bg-[#0e1412] text-white placeholder-slate-500 p-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-xs text-slate-400">جرّب:</span>
+            <button type="button" data-sample-sms="شراء عبر Apple Pay بمبلغ 24.00 SAR لدى DUNKIN DONUTS بطاقة *3301" class="px-2.5 py-1 rounded-lg bg-[#1c2623] hover:bg-[#25332f] text-xs text-slate-200 transition">قهوة 24</button>
+            <button type="button" data-sample-sms="خصم بطاقة مدى بمبلغ SR 68.50 في HUNGERSTATION بطاقة *3301" class="px-2.5 py-1 rounded-lg bg-[#1c2623] hover:bg-[#25332f] text-xs text-slate-200 transition">توصيل 68.5</button>
+            <button type="button" data-sample-sms="خصم قسط بمبلغ 195.00 SAR لدى TABBY بطاقة *3302" class="px-2.5 py-1 rounded-lg bg-[#1c2623] hover:bg-[#25332f] text-xs text-slate-200 transition">تابي 195</button>
+            <button type="button" data-sample-sms="حوالة واردة: تم إيداع مبلغ 1,500.00 SAR في حسابك من محمد العتيبي" class="px-2.5 py-1 rounded-lg bg-[#1c2623] hover:bg-[#25332f] text-xs text-emerald-200 transition">إيداع 1,500</button>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" data-paste="sms-input" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold">لصق</button>
+            <button id="btn-parse-local" type="button" class="flex-1 min-w-[140px] py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold">تحليل الرسائل</button>
+            <button id="btn-parse-ai" type="button" class="flex-1 min-w-[140px] py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 text-xs font-bold flex items-center justify-center gap-1.5"><i data-lucide="sparkles" class="w-4 h-4"></i>تحليل أدق بالمساعد</button>
+            <label id="shot-label" for="shot-input" class="hidden flex-1 min-w-[140px] py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold cursor-pointer text-center">لقطة شاشة للإشعارات</label>
+            <input id="shot-input" type="file" accept="image/*" multiple class="sr-only" />
+          </div>
+          <p id="parse-status" class="text-xs text-slate-400 hidden"></p>
+
+          <div id="server-pending" class="hidden rounded-xl bg-amber-500/5 border border-amber-500/30 p-3 space-y-2">
+            <div class="text-sm font-bold text-amber-200">رسائل من البنك تحتاج مراجعة (<span id="server-pending-count" class="num">0</span>)</div>
+            <p class="text-[11px] text-slate-400">وصلت من الاختصار لكن ما قدر التطبيق يقرأ المبلغ أو المحل.</p>
+            <div id="server-pending-list" class="space-y-2"></div>
+          </div>
+
+          <div id="import-review" class="hidden rounded-xl bg-emerald-500/5 border border-emerald-500/30 p-3 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-sm font-bold text-emerald-300">راجع العمليات قبل الاعتماد</span>
+              <button id="btn-review-clear" type="button" class="text-xs text-slate-400 hover:text-white">إلغاء</button>
+            </div>
+            <div id="import-list" class="space-y-2"></div>
+            <button id="btn-import-approve" type="button" class="w-full py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold">اعتماد المحدد</button>
+          </div>
+        </div>
+
+        <div class="surface-card rounded-2xl p-5 space-y-3">
+          <h2 class="text-base font-bold text-white">تسجيل عملية يدوياً</h2>
+          <form id="manual-tx-form" class="space-y-3">
+            <div class="grid grid-cols-3 gap-1.5 bg-[#0e1412] p-1 rounded-xl" role="radiogroup" aria-label="نوع العملية">
+              <label class="cursor-pointer"><input type="radio" name="tx-kind" id="tx-kind-out" value="out" checked class="peer sr-only"><span class="block text-center py-1.5 rounded-lg text-xs font-semibold text-slate-400 peer-checked:bg-rose-500 peer-checked:text-white">سحب / شراء</span></label>
+              <label class="cursor-pointer"><input type="radio" name="tx-kind" id="tx-kind-in" value="in" class="peer sr-only"><span class="block text-center py-1.5 rounded-lg text-xs font-semibold text-slate-400 peer-checked:bg-emerald-500 peer-checked:text-slate-950">إيداع</span></label>
+              <label class="cursor-pointer"><input type="radio" name="tx-kind" id="tx-kind-transfer" value="transfer" class="peer sr-only"><span class="block text-center py-1.5 rounded-lg text-xs font-semibold text-slate-400 peer-checked:bg-slate-500 peer-checked:text-white">تحويل بين حساباتي</span></label>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="tx-amount" class="block text-xs font-medium text-slate-400 mb-1">المبلغ (ر.س)</label>
+                <input id="tx-amount" type="number" step="0.01" min="0.01" required placeholder="مثال: 45" class="w-full rounded-xl border border-[#263530] bg-[#0e1412] text-white px-3 py-2 text-sm num focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+              <div>
+                <label for="tx-date" class="block text-xs font-medium text-slate-400 mb-1">التاريخ</label>
+                <input id="tx-date" type="date" class="w-full rounded-xl border border-[#263530] bg-[#0e1412] text-white px-3 py-2 text-sm num" />
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div id="tx-bucket-wrap">
+                <label for="tx-bucket" class="block text-xs font-medium text-slate-400 mb-1">الصندوق</label>
+                <select id="tx-bucket" class="w-full rounded-xl border border-[#263530] bg-[#0e1412] text-white px-3 py-2 text-sm"></select>
+              </div>
+              <div>
+                <label for="tx-category" class="block text-xs font-medium text-slate-400 mb-1">الفئة</label>
+                <select id="tx-category" class="w-full rounded-xl border border-[#263530] bg-[#0e1412] text-white px-3 py-2 text-sm"></select>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="tx-merchant" class="block text-xs font-medium text-slate-400 mb-1">المحل أو الوصف</label>
+                <input id="tx-merchant" type="text" required placeholder="مثال: هاف مليون، راتب، حوالة..." class="w-full rounded-xl border border-[#263530] bg-[#0e1412] text-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+              <div>
+                <label for="tx-card" class="block text-xs font-medium text-slate-400 mb-1">البطاقة</label>
+                <select id="tx-card" class="w-full rounded-xl border border-[#263530] bg-[#0e1412] text-white px-3 py-2 text-sm"></select>
+              </div>
+            </div>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-bold transition">إضافة العملية</button>
+          </form>
+        </div>
+      </div>
+
+      <div class="surface-card rounded-2xl p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-white">سجل عمليات الفترة</h2>
+            <p class="text-xs text-slate-400">السحوبات والإيداعات داخل الفترة المختارة فوق</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="tx-filter" aria-label="تصفية السجل" class="rounded-lg border border-[#263530] bg-[#0e1412] text-slate-200 px-2.5 py-1.5 text-xs">
+              <option value="all">الكل</option>
+              <option value="in">الإيداعات</option>
+              <option value="transfer">التحويلات بين حساباتي</option>
+              <option value="out">كل السحوبات</option>
+              <option value="daily">المصروف اليومي</option>
+              <option value="weekly">الأسبوعي الداعم</option>
+              <option value="shopping">صندوق المشتريات</option>
+              <option value="car">السيارة والتأمين</option>
+              <option value="occasions">المناسبات والعزائم</option>
+              <option value="emergency">كاش الطوارئ</option>
+            </select>
+            <button id="btn-clear-tx" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-rose-400 bg-rose-500/10 hover:bg-rose-500/20 transition">حذف عمليات الفترة</button>
+          </div>
+        </div>
+        <div id="tx-list" class="divide-y divide-[#1f2b27]"></div>
+      </div>
+    </section>
+
+    <!-- TAB: ASSISTANT -->
+    <section id="view-assistant" class="hidden space-y-4">
+      <div class="surface-card rounded-2xl p-5 space-y-4">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <h2 class="text-base font-bold text-white">المساعد الذكي للميزانية</h2>
+            <p id="assistant-context" class="text-xs text-slate-400 mt-0.5"></p>
+          </div>
+          <button id="btn-chat-clear" type="button" class="px-2.5 py-1.5 rounded-lg bg-[#1c2623] hover:bg-[#263530] text-xs text-slate-300 shrink-0">محادثة جديدة</button>
+        </div>
+        <div id="chat-log" class="space-y-3 max-h-[60vh] overflow-y-auto pe-1" aria-live="polite"></div>
+        <div class="flex flex-wrap gap-1.5" id="chat-chips">
+          <button type="button" data-ask="هل بوصل لنهاية الفترة بالمعدل الحالي؟ ولو لا كم لازم أخفض يومياً؟" class="px-3 py-1.5 rounded-xl bg-[#1c2623] hover:bg-[#263530] text-xs text-slate-200">بوصل لنهاية الفترة؟</button>
+          <button type="button" data-ask="حلل صرفي على التوصيل والمقاهي في هذه الفترة وقارنه بالميزانية." class="px-3 py-1.5 rounded-xl bg-[#1c2623] hover:bg-[#263530] text-xs text-slate-200">التوصيل والمقاهي</button>
+          <button type="button" data-ask="سوّ لي خطة لسداد ديوني المفتوحة بأسرع وقت بدون ما أخنق مصروفي." class="px-3 py-1.5 rounded-xl bg-[#1c2623] hover:bg-[#263530] text-xs text-slate-200">خطة سداد الديون</button>
+          <button type="button" data-ask="كم أقدر أصرف اليوم بدون ما أتأثر؟" class="px-3 py-1.5 rounded-xl bg-[#1c2623] hover:bg-[#263530] text-xs text-slate-200">كم أصرف اليوم؟</button>
+          <button type="button" data-ask="هل فيه خصومات مكررة أو اشتراكات أنسى ألغيها؟" class="px-3 py-1.5 rounded-xl bg-[#1c2623] hover:bg-[#263530] text-xs text-slate-200">خصومات مكررة؟</button>
+        </div>
+        <form id="chat-form" class="flex gap-2">
+          <label for="chat-input" class="sr-only">سؤالك</label>
+          <input id="chat-input" type="text" autocomplete="off" placeholder="اسأل عن ميزانيتك… مثال: أقدر أشتري جوال بـ 3,000 هالشهر؟" class="flex-1 min-w-0 rounded-xl border border-[#263530] bg-[#0e1412] text-white px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500" />
+          <button id="chat-send" type="submit" class="px-4 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-sm font-bold shrink-0">إرسال</button>
+        </form>
+        <p id="assistant-unavailable" class="hidden text-xs text-amber-300"></p>
+      </div>
+    </section>
+
+    <!-- TAB: WALLET (accounts + investments, separate from the spending budget) -->
+    <section id="view-wallet" class="hidden space-y-5">
+      <div id="w-hero" class="lux-hero text-center py-4">
+        <div class="lux-meta justify-center"><i data-lucide="gem"></i>صافي ثروتك</div>
+        <div id="w-hero-net" class="lux-num lux-gold mt-1" style="font-size:clamp(52px,15vw,72px);line-height:1"></div>
+        <div id="w-hero-sub" class="text-xs lux-mute mt-1 num"></div>
+        <div id="w-hero-bar" class="flex h-2.5 rounded-full overflow-hidden mt-4 mx-auto max-w-md gap-0.5"></div>
+        <div id="w-hero-legend" class="flex flex-wrap justify-center gap-x-4 gap-y-1 mt-2 text-xs lux-mute num"></div>
+      </div>
+      <div id="w-cards-box" class="hidden space-y-2">
+        <h2 class="lux-title text-lg lux-ink px-1">بطاقاتك</h2>
+        <div id="w-cards" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+      </div>
+      <p class="text-xs text-slate-400">الثروة كاملة هنا، والميزانية اليومية والأسبوعية والشهرية تشتغل على المصروف بس. حساب الادخار ومحفظة الأسهم يدخلون في الثروة، والتحويل لهم ما ينحسب صرف، وأرباحهم ما تدخل دخل الشهر.</p>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div class="surface-card rounded-2xl p-4"><div class="text-xs text-slate-400 mb-1">حسابات المصروف</div><div id="w-bank" class="text-xl font-bold text-white num"></div></div>
+        <div class="surface-card rounded-2xl p-4"><div class="text-xs text-slate-400 mb-1">المدخرات</div><div id="w-savings" class="text-xl font-bold text-amber-200 num"></div><div class="text-[11px] text-slate-500 mt-1">خارج الميزانية</div></div>
+        <div class="surface-card rounded-2xl p-4"><div class="text-xs text-slate-400 mb-1">الاستثمارات (كاش + أسهم)</div><div id="w-invest" class="text-xl font-bold text-sky-300 num"></div><div id="w-invest-pl" class="text-xs mt-1 num"></div></div>
+        <div class="col-span-2 sm:col-span-4 surface-card rounded-2xl p-4"><div class="text-xs text-slate-400 mb-1">صافي الثروة كاملة بعد المطالبات</div><div id="w-net" class="text-xl font-bold num"></div><div id="w-net-sub" class="text-xs text-slate-400 mt-1 num"></div><div id="w-net-history" class="mt-3"></div></div>
+      </div>
+
+      <div class="surface-card rounded-2xl p-5 space-y-3">
+        <div><h2 class="text-base font-bold text-white">الحسابات والمحافظ</h2><p class="text-xs text-slate-400">كل حساب يبدأ من رصيده اللي تكتبه الآن، وأي عملية بعدها تحدّثه. اربط البطاقات بحساباتها من تبويب الخطة.</p></div>
+        <div id="accounts-list" class="space-y-2"></div>
+        <button type="button" id="btn-rebase-all" class="hidden w-full py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold">حفظ كل الأرصدة المكتوبة</button>
+        <form id="add-account-form" class="pt-3 border-t border-[#1f2b27] grid grid-cols-2 sm:grid-cols-5 gap-2 items-end">
+          <div class="col-span-2"><label for="acc-name" class="block text-[11px] text-slate-400 mb-1">الاسم</label><input id="acc-name" required placeholder="مثال: الحساب الرئيسي" class="w-full rounded-lg border border-[#263530] bg-[#0e1412] text-white px-2.5 py-1.5 text-xs" /></div>
+          <div><label for="acc-type" class="block text-[11px] text-slate-400 mb-1">النوع</label><select id="acc-type" class="w-full rounded-lg border border-[#263530] bg-[#0e1412] text-white px-2 py-1.5 text-xs"><option value="bank">حساب بنكي (مصروف)</option><option value="ewallet">محفظة إلكترونية (برق، STC Pay)</option><option value="savings">حساب ادخار</option><option value="broker">محفظة أسهم</option></select></div>
+          <div><label for="acc-balance" class="block text-[11px] text-slate-400 mb-1">الرصيد الحالي</label><input id="acc-balance" type="number" step="0.01" required placeholder="1500" class="w-full rounded-lg border border-[#263530] bg-[#0e1412] text-white px-2.5 py-1.5 text-xs num" /></div>
+          <div><label for="acc-digits" class="block text-[11px] text-slate-400 mb-1">آخر أرقام الحساب (اختياري)</label><input id="acc-digits" inputmode="numeric" maxlength="4" class="w-full rounded-lg border border-[#263530] bg-[#0e1412] text-white px-2.5 py-1.5 text-xs num ltr-input" /></div>
+          <button type="submit" class="col-span-2 sm:col-span-5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold">إضافة الحساب</button>
+        </form>
+      </div>
+
+      <div class="surface-card rounded-2xl p-5 space-y-3">
+        <div><h2 class="text-base font-bold text-white">الأسهم</h2><p class="text-xs text-slate-400">رمز تداول (مثل 2222)، الكمية، متوسط التكلفة، والسعر الحالي. الفريق يحدّث الأسعار بعد كل تحليل.</p></div>
+        <div id="holdings-list" class="space-y-2"></div>
+        <form id="add-holding-form" class="pt-3 border-t border-[#1f2b27] grid grid-cols-2 sm:grid-cols-6 gap-2 items-end">
+          <div class="col-span-2 sm:col-span-2"><label for="h-account" class="block text-[11px] text-slate-400 mb-1">المحفظة</label><select id="h-account" class="w-full rounded-lg border border-[#263530] bg-[#0e1412] text-white px-2 py-1.5 text-xs"></select></div>
+          <div><label for="h-symbol" class="block text-[11px] text-slate-400 mb-1">الرمز</label><input id="h-symbol" required placeholder="2222" class="w-full rounded-lg border border-[#263530] bg-[#0e1412] text-white px-2.5 py-1.5 text-xs num ltr-input" /></div>
+          <div><label for="h-name" class="block text-[11px] text-slate-400 mb-1">الاسم</label><input id="h-name" placeholder="أرامكو" class="w-full rounded-lg border border-[#263530] bg-[#0e1412] text-white px-2.5 py-1.5 text-xs" /></div>
+          <div><label for="h-qty" class="block text-[11px] text-slate-400 mb-1">الكمية</label><input id="h-qty" type="number" step="any" min="0" required class="w-full rounded-lg border border-[#263530] bg-[#0e1412] text-white px-2.5 py-1.5 text-xs num" /></div>
+          <div><label for="h-cost" class="block text-[11px] text-slate-400 mb-1">متوسط التكلفة</label><input id="h-cost" type="number" step="0.01" min="0" required class="w-full rounded-lg border border-[#263530] bg-[#0e1412] text-white px-2.5 py-1.5 text-xs num" /></div>
+          <button type="submit" class="col-span-2 sm:col-span-6 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-bold">إضافة السهم</button>
+        </form>
+      </div>
+
+      <div class="rounded-2xl border border-sky-400/30 bg-sky-500/5 p-5 space-y-3">
+        <div class="flex items-start gap-3">
+          <div class="w-10 h-10 rounded-xl bg-sky-500/15 text-sky-300 flex items-center justify-center shrink-0"><i data-lucide="users" class="w-5 h-5"></i></div>
+          <div>
+            <h2 class="text-base font-bold text-white">فريق المستشارين</h2>
+            <p class="text-xs text-slate-400 leading-relaxed">باحث يجمع الأسعار والنتائج والأخبار من مصادر السوق السعودي، ثم محلل أساسي ومحلل فني ومدير مخاطر وميزانية، ثم رئيس الفريق يطلع لك التوصية.</p>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <div><label for="adv-risk" class="block text-[11px] text-slate-400 mb-1">أسلوبك</label><select id="adv-risk" class="w-full rounded-lg border border-[#263530] bg-[#0e1412] text-white px-2 py-1.5 text-xs"><option value="محافظ">محافظ</option><option value="متوازن" selected>متوازن</option><option value="جريء">جريء</option></select></div>
+          <div class="sm:col-span-2"><label for="adv-question" class="block text-[11px] text-slate-400 mb-1">سؤالك (اختياري)</label><input id="adv-question" maxlength="300" placeholder="مثال: أفكر أدخل في 1120 الراجحي بألف ريال" class="w-full rounded-lg border border-[#263530] bg-[#0e1412] text-white px-2.5 py-1.5 text-xs" /></div>
+        </div>
+        <button id="btn-advisor" type="button" class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-sm font-bold">اطلب تحليل الفريق</button>
+        <p class="text-[11px] text-slate-500">كل تحليل يستهلك من رصيد Netlify (تقريباً 0.5 إلى 0.7 دولار). الحد 3 تحليلات في اليوم.</p>
+        <ol id="adv-steps" class="hidden text-xs space-y-1"></ol>
+        <div id="adv-result" class="hidden space-y-3"></div>
+        <details class="text-xs text-slate-300"><summary class="cursor-pointer text-slate-200 font-semibold">التحليلات السابقة</summary><div id="adv-history" class="mt-2 space-y-1.5"></div></details>
+      </div>
+      <div id="zakat-card" class="surface-card rounded-2xl p-5 space-y-3"></div>
+    </section>
+
+    <!-- TAB: INSIGHTS -->
+    <section id="view-insights" class="hidden space-y-5">
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="surface-card rounded-2xl p-4">
+          <div class="flex items-center justify-between text-xs text-slate-400 mb-1"><span>التوصيل والمطاعم</span><i data-lucide="bike" class="w-4 h-4 text-emerald-400"></i></div>
+          <div id="ins-delivery" class="text-xl font-bold text-white num"></div>
+          <div id="ins-delivery-count" class="text-[11px] text-slate-400 mt-1"></div>
+        </div>
+        <div class="surface-card rounded-2xl p-4">
+          <div class="flex items-center justify-between text-xs text-slate-400 mb-1"><span>تابي وتمارا</span><i data-lucide="credit-card" class="w-4 h-4 text-emerald-400"></i></div>
+          <div id="ins-bnpl" class="text-xl font-bold text-white num"></div>
+          <div id="ins-bnpl-count" class="text-[11px] text-slate-400 mt-1"></div>
+        </div>
+        <div class="surface-card rounded-2xl p-4">
+          <div class="flex items-center justify-between text-xs text-slate-400 mb-1"><span>أي وقت تصرف أكثر</span><i data-lucide="clock" class="w-4 h-4 text-emerald-400"></i></div>
+          <div id="ins-peak-time" class="text-lg font-bold text-emerald-400"></div>
+          <div id="ins-peak-sub" class="text-[11px] text-slate-400 mt-1"></div>
+        </div>
+        <div class="surface-card rounded-2xl p-4">
+          <div class="flex items-center justify-between text-xs text-slate-400 mb-1"><span>معدّل الصرف اليومي</span><i data-lucide="trending-up" class="w-4 h-4 text-emerald-400"></i></div>
+          <div id="ins-avg-daily" class="text-xl font-bold text-white num"></div>
+          <div id="ins-runway-detail" class="text-[11px] text-slate-400 mt-1"></div>
+        </div>
+      </div>
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="surface-card rounded-2xl p-5 space-y-3">
+          <div class="flex items-center justify-between"><div><h2 class="text-base font-bold text-white">البطاقات وحدّ كل بطاقة للفترة</h2><p class="text-xs text-slate-400">تنبيه عند 80% وعند التجاوز</p></div><i data-lucide="gauge" class="w-5 h-5 text-emerald-400"></i></div>
+          <div id="cards-list" class="space-y-3"></div>
+        </div>
+        <div class="surface-card rounded-2xl p-5 space-y-3">
+          <div class="flex items-center justify-between"><div><h2 class="text-base font-bold text-white">ميزانية كل فئة للفترة</h2><p class="text-xs text-slate-400">الحدود الشهرية محسوبة على طول الفترة</p></div><i data-lucide="pie-chart" class="w-5 h-5 text-emerald-400"></i></div>
+          <div id="categories-list" class="space-y-3"></div>
+        </div>
+      </div>
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="surface-card rounded-2xl p-5 space-y-3">
+          <div class="flex items-center justify-between"><div><h2 class="text-base font-bold text-white">وين تتسرّب فلوسك؟</h2><p class="text-xs text-slate-400">محلات تتكرر فيها مشتريات 45 ر.س وأقل</p></div><i data-lucide="droplet" class="w-5 h-5 text-amber-400"></i></div>
+          <div id="leaks-list" class="space-y-2"></div>
+        </div>
+        <div class="surface-card rounded-2xl p-5 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div><h2 class="text-base font-bold text-white">تقارير الفترات</h2><p class="text-xs text-slate-400">احفظ تقرير الفترة المعروضة، وابدأ دورة التزامات جديدة</p></div>
+            <button id="btn-archive-cycle" type="button" class="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold shrink-0 transition">حفظ التقرير</button>
+          </div>
+          <div id="archive-list" class="space-y-2"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB: GOALS -->
+    <section id="view-goals" class="hidden space-y-5">
+      <div id="loans-card" class="lux-card p-5 space-y-4"></div>
+      <div id="seasons-fund" class="surface-card rounded-2xl p-5 space-y-3"></div>
+      <div class="surface-card rounded-2xl p-5 space-y-4">
+        <div><h2 class="text-base font-bold text-white">مواسم التخفيضات وقائمة المشتريات</h2>
+          <p class="text-xs text-slate-400">سجّل سعر اللي تبي تشتريه من الحين، ووقت التخفيض يقارن السعر بسعره الطبيعي ويكشف الخصم الوهمي: لو رفعوا السعر قبل التخفيض، أو كتبوا "قبل الخصم" سعر ما كان موجود.</p></div>
+        <div class="surface-soft rounded-xl p-3 space-y-1.5"><div class="text-[11px] text-slate-400 mb-1">المواسم الجاية</div><div id="seasons-list" class="space-y-1.5"></div></div>
+        <div id="wish-list" class="space-y-2"></div>
+        <form id="add-wish-form" class="pt-3 border-t border-[#1f2b27] grid grid-cols-2 sm:grid-cols-4 gap-2 items-end">
+          <div class="col-span-2"><label for="wish-name" class="block text-[11px] text-slate-400 mb-1">وش تبي تشتري؟</label><input id="wish-name" required maxlength="60" placeholder="مثال: آيفون 17 برو 256" class="w-full rounded-lg border border-[#263530] bg-[#0e1412] text-white px-2.5 py-1.5 text-xs" /></div>
+          <div><label for="wish-price" class="block text-[11px] text-slate-400 mb-1">سعره الحين</label><input id="wish-price" type="number" min="0" step="0.01" inputmode="decimal" class="w-full rounded-lg border border-[#263530] bg-[#0e1412] text-white px-2.5 py-1.5 text-xs num" /></div>
+          <div><label for="wish-store" class="block text-[11px] text-slate-400 mb-1">المتجر</label><input id="wish-store" maxlength="40" placeholder="جرير، نون، أمازون" class="w-full rounded-lg border border-[#263530] bg-[#0e1412] text-white px-2.5 py-1.5 text-xs" /></div>
+          <div class="col-span-2 sm:col-span-3"><label for="wish-url" class="block text-[11px] text-slate-400 mb-1">رابط المنتج (اختياري)</label><input id="wish-url" type="url" inputmode="url" placeholder="https://" class="w-full rounded-lg border border-[#263530] bg-[#0e1412] text-white px-2.5 py-1.5 text-xs ltr-input" /></div>
+          <button type="submit" class="col-span-2 sm:col-span-1 py-2 rounded-xl bg-fuchsia-500 hover:bg-fuchsia-400 text-slate-950 text-xs font-bold">أضف للقائمة</button>
+        </form>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div class="surface-card rounded-2xl p-4">
+          <div class="text-xs text-slate-400 mb-1">إجمالي الديون والأهداف النشطة</div>
+          <div id="goals-total-target" class="text-xl font-bold text-white num"></div>
+          <div id="goals-total-paid" class="text-xs text-emerald-400 mt-1 num"></div>
+        </div>
+        <div class="surface-card rounded-2xl p-4">
+          <div class="text-xs text-slate-400 mb-1">المتبقي لتصفير الكل</div>
+          <div id="goals-total-rem" class="text-xl font-bold text-amber-300 num"></div>
+          <div id="goals-total-hint" class="text-xs text-slate-400 mt-1"></div>
+        </div>
+        <div class="surface-card rounded-2xl p-4">
+          <div class="text-xs text-slate-400 mb-1">الدخل الإضافي (هذه الفترة)</div>
+          <div id="extra-income-total" class="text-xl font-bold text-emerald-400 num"></div>
+          <div id="extra-income-count" class="text-xs text-slate-400 mt-1"></div>
+        </div>
+      </div>
+
+      <div class="surface-card rounded-2xl p-5 space-y-4 border border-emerald-500/25">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-white">المحلّل الذكي للأهداف</h2>
+            <p class="text-xs text-slate-400">اختر الهدف ليعطيك التكلفة التقديرية في السعودية وكم تحتاج شهرياً حسب راتبك</p>
+          </div>
+          <i data-lucide="calculator" class="w-5 h-5 text-emerald-400 shrink-0"></i>
+        </div>
+        <div class="flex flex-wrap gap-1.5" id="smart-goal-presets">
+          <button type="button" data-smart-preset="mahr" class="px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 text-xs font-semibold transition">مهر وتكاليف زواج</button>
+          <button type="button" data-smart-preset="study" class="px-3 py-1.5 rounded-xl bg-[#1c2623] hover:bg-[#263530] text-slate-200 text-xs font-medium transition">دراسة / ماجستير</button>
+          <button type="button" data-smart-preset="travel" class="px-3 py-1.5 rounded-xl bg-[#1c2623] hover:bg-[#263530] text-slate-200 text-xs font-medium transition">سفرة دولية</button>
+          <button type="button" data-smart-preset="car_down" class="px-3 py-1.5 rounded-xl bg-[#1c2623] hover:bg-[#263530] text-slate-200 text-xs font-medium transition">دفعة أولى سيارة</button>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div><label for="sa-name" class="block text-xs text-slate-400 mb-1">اسم الهدف</label><input id="sa-name" type="text" value="مهر وتكاليف زواج" class="w-full rounded-xl border border-[#263530] bg-[#0e1412] text-white px-3 py-2 text-xs" /></div>
+          <div><label for="sa-amount" class="block text-xs text-slate-400 mb-1">المبلغ الكلي التقديري (ر.س)</label><input id="sa-amount" type="number" step="500" min="100" value="100000" class="w-full rounded-xl border border-[#263530] bg-[#0e1412] text-white px-3 py-2 text-xs num" /></div>
+          <div><label for="sa-months" class="block text-xs text-slate-400 mb-1">المدة المستهدفة (بالأشهر)</label><input id="sa-months" type="number" min="1" max="120" value="36" class="w-full rounded-xl border border-[#263530] bg-[#0e1412] text-white px-3 py-2 text-xs num" /></div>
+        </div>
+        <div class="rounded-xl bg-[#0e1412] border border-[#1f2b27] p-4 flex flex-wrap items-center justify-between gap-4">
+          <div class="space-y-1">
+            <div id="sa-range-hint" class="text-[11px] text-slate-400">النطاق التقديري الشائع في السعودية: 80,000 – 150,000 ر.س (المهر + تجهيزات أساسية)</div>
+            <div class="flex items-baseline gap-2"><span class="text-xs text-slate-300">المطلوب شهرياً:</span><span id="sa-monthly" class="text-2xl font-bold text-emerald-400 num"></span></div>
+            <p id="sa-verdict" class="text-xs text-amber-300"></p>
+          </div>
+          <button id="btn-sa-add-goal" type="button" class="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold transition shrink-0">إضافة إلى أهدافي</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="surface-card rounded-2xl p-5 space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <div><h2 class="text-base font-bold text-white">الديون والأهداف</h2><p class="text-xs text-slate-400">سجّل دفعاتك أو أضف هدف سفرة أو دراسة أو مشروع</p></div>
+            <i data-lucide="flag" class="w-5 h-5 text-emerald-400 shrink-0"></i>
+          </div>
+          <div id="goals-list" class="space-y-3"></div>
+          <form id="add-goal-form" class="pt-3 border-t border-[#1f2b27] space-y-2">
+            <div class="text-xs font-semibold text-slate-300">إضافة هدف أو دين:</div>
+            <div class="flex flex-wrap gap-2">
+              <input id="new-goal-name" type="text" required placeholder="مثال: سفرة الصيف، لابتوب..." aria-label="اسم الهدف" class="flex-1 min-w-[150px] rounded-xl border border-[#263530] bg-[#0e1412] text-white px-3 py-2 text-xs" />
+              <input id="new-goal-target" type="number" step="1" min="50" required placeholder="المبلغ" aria-label="المبلغ المستهدف" class="w-32 rounded-xl border border-[#263530] bg-[#0e1412] text-white px-3 py-2 text-xs num" />
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="new-goal-type" aria-label="نوع الهدف" class="rounded-xl border border-[#263530] bg-[#0e1412] text-slate-200 px-3 py-2 text-xs">
+                <option value="travel">سفرة</option><option value="study">دراسة / دورة</option><option value="event">مناسبة / زواج</option><option value="custom">هدف إضافي</option>
+              </select>
+              <button type="submit" class="mr-auto px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold transition">إضافة</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="surface-card rounded-2xl p-5 space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <div><h2 class="text-base font-bold text-white">دخل إضافي (بونص / مكافأة / عمل جانبي)</h2><p class="text-xs text-slate-400">سجّله ووجّهه فوراً للديون أو الطوارئ أو الادخار</p></div>
+            <i data-lucide="gift" class="w-5 h-5 text-amber-400 shrink-0"></i>
+          </div>
+          <form id="add-extra-form" class="space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div><label for="extra-source" class="block text-xs text-slate-400 mb-1">مصدر المبلغ</label><input id="extra-source" type="text" required placeholder="بونص، كاش باك، عمل حر..." class="w-full rounded-xl border border-[#263530] bg-[#0e1412] text-white px-3 py-2 text-xs" /></div>
+              <div><label for="extra-amount" class="block text-xs text-slate-400 mb-1">المبلغ (ر.س)</label><input id="extra-amount" type="number" step="0.01" min="1" required placeholder="2500" class="w-full rounded-xl border border-[#263530] bg-[#0e1412] text-white px-3 py-2 text-xs num" /></div>
+            </div>
+            <div>
+              <label for="extra-target" class="block text-xs text-slate-400 mb-1">وين تبي توجّه المبلغ؟</label>
+              <select id="extra-target" class="w-full rounded-xl border border-[#263530] bg-[#0e1412] text-white px-3 py-2 text-xs">
+                <option value="debts">سداد الديون والأهداف المفتوحة (بالترتيب)</option>
+                <option value="emergency">دعم كاش الطوارئ</option>
+                <option value="savings">إضافة للادخار</option>
+                <option value="occasions">دعم صندوق المناسبات</option>
+                <option value="shopping">دعم صندوق المشتريات</option>
+                <option value="cycle">إضافة لدخل الفترة</option>
+              </select>
+            </div>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold transition">إضافة الدخل وتوجيهه</button>
+          </form>
+          <div class="pt-3 border-t border-[#1f2b27] space-y-2">
+            <div class="text-xs font-semibold text-slate-400">المبالغ الإضافية في هذه الفترة:</div>
+            <div id="extra-income-list" class="space-y-2"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB: PLAN -->
+    <section id="view-plan" class="hidden space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="space-y-4">
+          <div class="surface-card rounded-2xl p-5 space-y-4">
+            <div class="flex items-center justify-between">
+              <div><h2 class="text-base font-bold text-white">الالتزامات الشهرية الثابتة</h2><p class="text-xs text-slate-400">علّم على البند بعد السداد. تُحسب على طول الفترة المختارة.</p></div>
+              <span id="plan-fixed-total" class="px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-300 text-xs font-bold num"></span>
+            </div>
+            <div id="obligations-list" class="space-y-2"></div>
+            <form id="add-obligation-form" class="pt-3 border-t border-[#1f2b27] flex flex-wrap gap-2">
+              <select id="new-ob-type" aria-label="نوع الالتزام" class="rounded-xl border border-[#263530] bg-[#0e1412] text-white px-2 py-2 text-xs"></select>
+              <input id="new-ob-name" type="text" required placeholder="الاسم (مثال: راتب السائق)" aria-label="اسم الالتزام" class="flex-1 min-w-[140px] rounded-xl border border-[#263530] bg-[#0e1412] text-white px-3 py-2 text-xs" />
+              <input id="new-ob-amount" type="number" step="0.01" min="1" required placeholder="المبلغ الشهري" aria-label="المبلغ الشهري" class="w-28 rounded-xl border border-[#263530] bg-[#0e1412] text-white px-3 py-2 text-xs num" />
+              <input id="new-ob-day" type="number" min="1" max="31" inputmode="numeric" placeholder="يوم" aria-label="يوم الاستحقاق في الشهر (اختياري)" class="w-16 rounded-xl border border-[#263530] bg-[#0e1412] text-white px-2 py-2 text-xs num" />
+              <button type="submit" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold transition">إضافة</button>
+            </form>
+          </div>
+
+          <div class="surface-card rounded-2xl p-5 space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <div><h2 class="text-base font-bold text-white">الشرهات والالتزامات المؤقتة</h2><p class="text-xs text-slate-400">عانية، عزومة، سلفة، أو قسط مؤقت ينتهي بنهاية مدته</p></div>
+              <span id="plan-temp-total" class="px-3 py-1 rounded-full bg-rose-500/15 text-rose-300 text-xs font-bold num shrink-0"></span>
+            </div>
+            <div id="temp-obligations-list" class="space-y-2"></div>
+            <div id="occasions-support-note" class="rounded-xl bg-pink-500/10 border border-pink-500/25 px-3 py-2 text-xs text-pink-200 num"></div>
+            <form id="add-temp-form" class="pt-3 border-t border-[#1f2b27] space-y-2">
+              <div class="flex flex-wrap gap-2">
+                <input id="new-temp-name" type="text" required placeholder="الاسم (عانية خالد، عزومة الشباب، سلفة)..." aria-label="اسم البند" class="flex-1 min-w-[150px] rounded-xl border border-[#263530] bg-[#0e1412] text-white px-3 py-2 text-xs" />
+                <input id="new-temp-amount" type="number" step="0.01" min="1" required placeholder="المبلغ" aria-label="المبلغ" class="w-24 rounded-xl border border-[#263530] bg-[#0e1412] text-white px-3 py-2 text-xs num" />
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <select id="new-temp-type" aria-label="النوع" class="rounded-xl border border-[#263530] bg-[#0e1412] text-slate-200 px-3 py-2 text-xs">
+                  <option value="ania">عانية</option><option value="azooma">عزومة</option><option value="sulfa">سلفة</option><option value="gift">شرهة / هدية</option><option value="temp">التزام مؤقت</option>
+                </select>
+                <label for="new-temp-months" class="text-xs text-slate-400">المدة (أشهر):</label>
+                <input id="new-temp-months" type="number" min="1" max="24" value="1" class="w-16 rounded-xl border border-[#263530] bg-[#0e1412] text-white px-2.5 py-2 text-xs num text-center" />
+                <button type="submit" class="mr-auto px-3.5 py-2 rounded-xl bg-rose-500 hover:bg-rose-400 text-white text-xs font-bold transition">إضافة مؤقتة</button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <div class="surface-card rounded-2xl p-5 space-y-4">
+          <div><h2 class="text-base font-bold text-white">الراتب والصناديق والفترات</h2><p class="text-xs text-slate-400">المبالغ شهرية، والتطبيق يحسبها على أي فترة تختارها</p></div>
+
+          <div class="surface-soft p-3 rounded-xl space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <label for="in-income-mode" class="text-xs font-semibold text-slate-200">نوع الدخل</label>
+              <select id="in-income-mode" class="rounded-lg border border-[#263530] bg-[#0e1412] text-white px-2 py-1.5 text-xs">
+                <option value="salary">راتب شهري ثابت</option><option value="flex">دخل متغير (عمل حر، فري لانسر)</option>
+              </select>
+            </div>
+            <div id="salary-row" class="flex items-center justify-between gap-2">
+              <label for="in-salary" class="text-xs font-semibold text-slate-200">صافي الراتب الشهري (ر.س)</label>
+              <input id="in-salary" type="number" step="0.01" min="0" class="w-36 rounded-lg border border-[#263530] bg-[#0e1412] px-2.5 py-1.5 text-sm font-bold num text-white" />
+            </div>
+            <div id="flex-row" class="hidden space-y-2">
+              <p class="text-[11px] text-slate-400">بدون راتب: اكتب كم معك الحين ويبدأ الحساب منه. وأي إيداع توصلك رسالته بعدها ينضاف دخل تلقائياً.</p>
+              <div class="flex flex-wrap items-center gap-2">
+                <input id="in-flex-start" type="number" step="0.01" min="0" inputmode="decimal" placeholder="المبلغ اللي معك الحين" class="w-40 rounded-lg border border-[#263530] bg-[#0e1412] px-2.5 py-1.5 text-sm font-bold num text-white" />
+                <button id="btn-flex-start" type="button" class="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold">ابدأ من اليوم</button>
+              </div>
+              <p id="flex-status" class="text-[11px] text-emerald-300 num"></p>
+            </div>
+          </div>
+
+          <div class="surface-soft p-3 rounded-xl grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div>
+              <label for="in-salary-day" class="block text-[11px] text-slate-400 mb-1">يوم نزول الراتب (بداية الدورة)</label>
+              <input id="in-salary-day" type="number" min="1" max="31" class="w-full rounded-lg border border-[#263530] bg-[#0e1412] px-2.5 py-1.5 text-sm num text-white" />
+              <label class="flex items-start gap-1.5 mt-1.5 text-[11px] text-slate-400"><input id="in-weekend-shift" type="checkbox" class="mt-0.5 accent-emerald-500" /> لو صادف الجمعة ينزل الخميس، ولو صادف السبت ينزل الأحد</label>
+              <p id="next-payday" class="text-[11px] text-emerald-300 mt-1 num"></p>
+            </div>
+            <div>
+              <label for="in-week-start" class="block text-[11px] text-slate-400 mb-1">بداية الأسبوع</label>
+              <select id="in-week-start" class="w-full rounded-lg border border-[#263530] bg-[#0e1412] px-2.5 py-1.5 text-sm text-white">
+                <option value="0">الأحد</option><option value="6">السبت</option><option value="1">الاثنين</option>
+              </select>
+            </div>
+            <div>
+              <label for="in-year-start" class="block text-[11px] text-slate-400 mb-1">بداية السنة المالية</label>
+              <select id="in-year-start" class="w-full rounded-lg border border-[#263530] bg-[#0e1412] px-2.5 py-1.5 text-sm text-white"></select>
+            </div>
+          </div>
+
+          <label class="flex items-start gap-2.5 surface-soft p-3 rounded-xl text-xs text-slate-200 cursor-pointer"><input id="in-track-only" type="checkbox" class="mt-0.5 w-4 h-4 accent-emerald-500">
+            <span><strong class="text-white">تتبع المصاريف بس (بدون حدود)</strong><span class="block text-[11px] text-slate-400 mt-0.5">يعرض كم صرفت ووين، بدون حد يومي ولا أسبوعي ولا فائض. مناسب لو تبي تشوف صرفك وصرف العمال بس.</span></span></label>
+          <div id="limits-section" class="space-y-3.5">
+          <div class="surface-soft p-3 rounded-xl text-xs text-slate-300 leading-relaxed"><strong class="text-white">الفائض اليومي:</strong> ما يتبقى من حد اليومي يترحّل تلقائياً كل يوم، ويدعم المصروف اليومي والأسبوعي.</div>
+
+          <div class="space-y-3.5">
+            <div><div class="flex justify-between text-xs mb-1"><label for="sl-daily" class="font-medium text-slate-300">المصروف اليومي (ريال / يوم)</label><span id="lbl-daily" class="font-bold text-white num"></span></div><input id="sl-daily" type="range" min="30" max="120" step="5" class="w-full ltr-input" /></div>
+            <div><div class="flex justify-between text-xs mb-1"><label for="sl-weekly" class="font-medium text-slate-300">الأسبوعي الداعم (ريال / أسبوع)</label><span id="lbl-weekly" class="font-bold text-white num"></span></div><input id="sl-weekly" type="range" min="100" max="600" step="25" class="w-full ltr-input" /></div>
+            <div><div class="flex justify-between text-xs mb-1"><label for="sl-shopping" class="font-medium text-slate-300">صندوق المشتريات (ريال / شهر)</label><span id="lbl-shopping" class="font-bold text-white num"></span></div><input id="sl-shopping" type="range" min="100" max="1200" step="50" class="w-full ltr-input" /></div>
+            <div><div class="flex justify-between text-xs mb-1"><label for="sl-car" class="font-medium text-slate-300">السيارة والتأمين (ريال / شهر)</label><span id="lbl-car" class="font-bold text-white num"></span></div><input id="sl-car" type="range" min="150" max="1000" step="50" class="w-full ltr-input" /></div>
+            <div><div class="flex justify-between text-xs mb-1"><label for="sl-occasions" class="font-medium text-pink-300">المناسبات والعزائم والعانيات (ريال / شهر)</label><span id="lbl-occasions" class="font-bold text-white num"></span></div><input id="sl-occasions" type="range" min="0" max="1000" step="50" class="w-full ltr-input" /></div>
+            <div><div class="flex justify-between text-xs mb-1"><label for="sl-emergency" class="font-medium text-slate-300">كاش الطوارئ (ريال / شهر)</label><span id="lbl-emergency" class="font-bold text-white num"></span></div><input id="sl-emergency" type="range" min="150" max="1200" step="50" class="w-full ltr-input" /></div>
+          </div>
+          </div>
+
+          <div class="pt-3 border-t border-[#1f2b27] space-y-2">
+            <div class="text-xs font-semibold text-slate-300">تسريع هدف كاش الطوارئ (15,000 ر.س) من الادخار:</div>
+            <div class="grid grid-cols-3 gap-1.5 bg-[#0e1412] p-1 rounded-xl">
+              <button type="button" data-boost="none" class="boost-btn py-1.5 rounded-lg text-xs font-medium transition">عادي</button>
+              <button type="button" data-boost="half" class="boost-btn py-1.5 rounded-lg text-xs font-medium transition">نصف الادخار</button>
+              <button type="button" data-boost="full" class="boost-btn py-1.5 rounded-lg text-xs font-medium transition">كامل الادخار</button>
+            </div>
+            <p id="boost-summary" class="text-xs text-emerald-300 bg-emerald-500/10 rounded-lg px-3 py-2 num"></p>
+          </div>
+
+          <div class="flex flex-wrap gap-2 pt-2">
+            <button id="btn-export-csv" type="button" class="px-3 py-2 rounded-xl bg-[#1c2623] hover:bg-[#24332e] text-xs font-medium text-slate-200 transition">تصدير عمليات الفترة (Excel)</button>
+            <button id="btn-export-json" type="button" class="px-3 py-2 rounded-xl bg-[#1c2623] hover:bg-[#24332e] text-xs font-medium text-slate-200 transition">نسخة احتياطية (JSON)</button>
+            <label for="import-json" class="px-3 py-2 rounded-xl bg-[#1c2623] hover:bg-[#24332e] text-xs font-medium text-slate-200 transition cursor-pointer">استيراد ملف (خطة / محفظة / نسخة)</label>
+            <input id="import-json" type="file" accept="application/json,.json" class="sr-only" />
+            <button id="btn-reset-defaults" type="button" class="px-3 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-xs font-medium text-rose-400 transition">استعادة القيم الافتراضية</button>
+          </div>
+        </div>
+      </div>
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="surface-card rounded-2xl p-5 space-y-3">
+          <div><h2 class="text-base font-bold text-white">البطاقات</h2><p class="text-xs text-slate-400">الاسم · آخر 4 أرقام (يطابقها مع رسائل البنك) · الحد الشهري</p></div>
+          <div id="cards-editor" class="space-y-1.5"></div>
+          <button id="btn-add-card" type="button" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-white text-xs">+ إضافة بطاقة</button>
+        </div>
+        <div class="surface-card rounded-2xl p-5 space-y-3">
+          <div><h2 class="text-base font-bold text-white">فئات الصرف</h2><p class="text-xs text-slate-400">الاسم · الحد الشهري</p></div>
+          <div id="cats-editor" class="space-y-1.5"></div>
+          <button id="btn-add-cat" type="button" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-white text-xs">+ إضافة فئة</button>
+        </div>
+        <div class="surface-card rounded-2xl p-5 space-y-3">
+          <div><h2 class="text-base font-bold text-white">قواعد المحلات</h2><p class="text-xs text-slate-400">محلات تصنّفها بنفسك، والبرنامج يتبع تصنيفك لها دائماً.</p></div>
+          <div id="rules-list" class="space-y-1.5"></div>
+          <div class="border-t border-[#1f2b27] pt-3"><h2 class="text-base font-bold text-white">أسعار الصرف</h2><p class="text-xs text-slate-400">كم ريال لكل وحدة. تُستخدم لما تكون رسالة الشراء بعملة أجنبية بدون مبلغ بالريال.</p></div>
+          </div>
+          <div id="fx-editor" class="grid grid-cols-2 gap-1.5"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB: BANK LINKING -->
+    <section id="view-bank" class="hidden space-y-5">
+      <div class="surface-card rounded-2xl p-5 space-y-4">
+        <div class="flex items-start justify-between gap-3">
+          <div class="flex items-start gap-3">
+            <div class="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center shrink-0"><i data-lucide="zap" class="w-5 h-5"></i></div>
+            <div>
+              <h2 class="text-base font-bold text-white">ربط رسائل البنك وإشعاراته</h2>
+              <p class="text-xs text-slate-400 mt-1 leading-relaxed">الاختصار يرسل رسالة البنك لرابطك الخاص، والخادم يقرأها ويسجلها فوراً حتى لو التطبيق مقفل، ويرد بإشعار فيه المبلغ.</p>
+            </div>
+          </div>
+          <span id="host-badge" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-white/10 text-slate-300 shrink-0"></span>
+        </div>
+
+        <div class="rounded-xl bg-[#0b0f0e] border border-violet-500/30 p-3 space-y-2">
+          <div class="text-xs font-semibold text-violet-200">رابط الاختصار</div>
+          <code id="shortcut-link" class="block text-[11px] text-violet-100 ltr-input break-all"></code>
+          <div class="flex flex-wrap gap-2">
+            <button id="btn-copy-shortcut" type="button" class="px-3 py-1.5 rounded-lg bg-violet-500 text-white text-xs font-bold">نسخ رابط الاختصار</button>
+            <button id="btn-open-shortcut-link" type="button" class="px-3 py-1.5 rounded-lg bg-white/10 text-white text-xs font-semibold">فتح الاختصار</button>
+          </div>
+          <p class="text-[11px] text-slate-400">هذا الرابط عام وما فيه شي خاص فيك، تقدر ترسله لأي أحد. الاختصار يسأل كل شخص عن <strong>رابطه الخاص</strong> مرة وحدة لما يضيفه.</p>
+        </div>
+
+        <div id="private-link-box" class="rounded-xl bg-[#0b0f0e] border border-emerald-500/30 p-3 space-y-2">
+          <div class="text-xs font-semibold text-emerald-300">رابطك الخاص (اللي يطلبه الاختصار)</div>
+          <code id="private-link" class="block text-[11px] text-emerald-200 ltr-input break-all"></code>
+          <div class="flex flex-wrap gap-2">
+            <button id="btn-copy-private" type="button" class="px-3 py-1.5 rounded-lg bg-emerald-500 text-slate-950 text-xs font-bold">نسخ رابطي الخاص</button>
+            <button id="btn-private-setup" type="button" class="hidden px-3 py-1.5 rounded-lg bg-emerald-500 text-slate-950 text-xs font-bold">تجهيز الربط</button>
+          </div>
+          <p class="text-[11px] text-slate-500">انسخه، ولما يسألك الاختصار عن الرابط اضغط <strong>Paste</strong>. لا ترسله لأحد.</p>
+        </div>
+        <p id="host-off" class="hidden text-xs text-amber-200">افتح التطبيق من رابطه على الإنترنت لتجهيز الربط.</p>
+
+        <div id="host-setup" class="hidden rounded-2xl bg-emerald-500/10 border border-emerald-500/30 p-4 space-y-3">
+          <p class="text-sm text-slate-200">ضغطة وحدة تجهّز كل شي: تقفل حسابك على هذا الجهاز، وتعطيك رمز استرداد، وتنسخ رابطك الخاص للاختصار.</p>
+          <button id="btn-one-tap" type="button" class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-bold">تجهيز الربط بضغطة</button>
+        </div>
+
+        <div id="host-join" class="hidden rounded-2xl bg-sky-500/5 border border-sky-400/30 p-4 space-y-3">
+          <p class="text-xs text-slate-300">التطبيق مربوط بجهازك الآخر. اربط هذا الجهاز بالمفتاح (من تبويب ربط البنك في الجهاز الأول)، أو برمز الاسترداد لو ضاع المفتاح.</p>
+          <div class="flex gap-2">
+            <label for="host-key-input" class="sr-only">مفتاح الربط</label>
+            <input id="host-key-input" type="text" autocomplete="off" placeholder="sb_..." class="flex-1 min-w-0 rounded-lg border border-[#263530] bg-[#0e1412] text-white px-2.5 py-1.5 text-xs ltr-input" />
+            <button type="button" data-paste="host-key-input" class="px-2.5 rounded-lg bg-white/10 text-white text-xs shrink-0">لصق</button>
+            <button id="btn-host-join" type="button" class="px-3 rounded-lg bg-sky-500 text-slate-950 text-xs font-bold shrink-0">ربط بالمفتاح</button>
+          </div>
+          <div class="flex gap-2">
+            <label for="host-recovery-input" class="sr-only">رمز الاسترداد</label>
+            <input id="host-recovery-input" type="text" autocomplete="off" placeholder="rc_..." class="flex-1 min-w-0 rounded-lg border border-[#263530] bg-[#0e1412] text-white px-2.5 py-1.5 text-xs ltr-input" />
+            <button type="button" data-paste="host-recovery-input" class="px-2.5 rounded-lg bg-white/10 text-white text-xs shrink-0">لصق</button>
+            <button id="btn-host-recover" type="button" class="px-3 rounded-lg bg-amber-400 text-slate-950 text-xs font-bold shrink-0">استرداد</button>
+          </div>
+        </div>
+
+        <div id="host-ready" class="hidden space-y-4">
+          <div class="bg-[#0b0f0e] rounded-xl p-3 border border-emerald-500/30 space-y-2">
+            <div class="text-xs font-semibold text-emerald-300">رابطك الخاص للاختصار</div>
+            <code id="host-endpoint" class="block text-[11px] text-emerald-200 ltr-input break-all"></code>
+            <div class="flex flex-wrap gap-2">
+              <button id="host-endpoint-copy" type="button" class="px-3 py-1.5 rounded-lg bg-emerald-500 text-slate-950 text-xs font-bold disabled:opacity-40">نسخ الرابط</button>
+              <button id="btn-open-shortcuts" type="button" class="px-3 py-1.5 rounded-lg bg-white/10 text-white text-xs font-semibold">أضف الاختصار</button>
+              <button id="btn-inbox-test" type="button" class="px-3 py-1.5 rounded-lg bg-sky-500/20 text-sky-200 text-xs font-semibold">تجربة الرابط</button>
+            </div>
+            <p id="inbox-status" class="text-[11px] text-slate-400"></p>
+            <p class="text-[11px] text-slate-500">هذا الرابط يضيف عمليات فقط، وما يقدر يقرأ بياناتك. لو انكشف أنشئ رابطاً جديداً.</p>
+          </div>
+
+          <div id="setup-steps" class="space-y-3">
+            <h3 class="text-sm font-bold text-white">ربط رسائل البنك بالآيفون (مرة وحدة، دقيقتين)</h3>
+            <ol class="list-decimal list-inside text-xs text-slate-300 space-y-2 leading-relaxed">
+              <li>اضغط زر <strong>أضف الاختصار</strong> فوق. البرنامج ينسخ رابطك الخاص ويفتح الاختصار.</li>
+              <li>اضغط <strong>Add Shortcut</strong>. لما يسألك عن الرابط اضغط في الخانة ← <strong>Paste</strong> ← <strong>Done</strong>.<span class="block text-[11px] text-slate-500">الاختصار جاهز وفيه فلترة: ما يرسل إلا الرسائل اللي فيها مبلغ، ورسائلك الشخصية ما تطلع من جوالك.</span></li>
+              <li>افتح تطبيق <strong>Shortcuts</strong> ← تبويب <strong>Automation</strong> ← <strong>+</strong> ← <strong>Notification</strong>.</li>
+              <li>اضغط <strong>App</strong> واختر <strong>Wallet</strong> و<strong>Messages</strong> (وتطبيق بنكك إذا يرسل إشعارات).</li>
+              <li>اختر <strong>Run Immediately</strong>، وطفّ <strong>Notify When Run</strong> ← <strong>Next</strong> ← اختر اختصار <strong>ميزانيتي</strong>.</li>
+              <li>ارجع هنا واضغط <strong>تجربة الرابط</strong>. إذا طلع "الخادم رد: سحب 1.00" فالربط شغّال، واحذف عملية التجربة من القائمة.</li>
+            </ol>
+            <div class="rounded-xl bg-sky-500/10 border border-sky-500/30 p-3 text-[11px] text-sky-100/90 leading-relaxed space-y-1">
+              <p><strong>ما لقيت <span dir="ltr">Notification</span> في Automation؟</strong> هالخيار مو موجود في كل الأجهزة، ويحتاج تحديث الآيفون إلى <strong>iOS 27</strong>. على الإصدارات الأقدم (مثل 26.6.1) استخدم <strong><span dir="ltr">Message</span></strong> بدله: <strong>Automation</strong> ← <strong>+</strong> ← <strong>Message</strong> ← في <strong>Message Contains</strong> اكتب <strong>مبلغ</strong> ← <strong>Run Immediately</strong> ← اختصار <strong>ميزانيتي</strong>. وتأكد أن إشعارات رسائل البنك شغّالة، لأن الأتمتة ما تشتغل على الرسائل اللي ما تظهر لك.</p>
+            </div>
+            <div class="rounded-xl bg-amber-500/10 border border-amber-500/25 p-3 text-[11px] text-amber-100/90 leading-relaxed space-y-1">
+              <p><strong>رابطك سرّي:</strong> لا ترسله لأحد ولا تصوّره. إذا انتشر، اضغط <strong>رابط جديد</strong> وكرر الخطوتين ١ و٢.</p>
+              <p><strong>لو عملية وصلت مرتين</strong> (إشعار Wallet ورسالة البنك)، البرنامج يسألك في الرئيسية: نفس العملية أو عمليتين.</p>
+              <p><strong>لو اسم المحل طلع غلط</strong>، افتح العملية وعدّل الاسم وعلّم «تذكّر»، وكل عملياته الجاية تجي بالاسم الصح.</p>
+            </div>
+            <details class="text-xs text-slate-300">
+              <summary class="cursor-pointer text-slate-200 font-semibold">الطريقة اليدوية (لو ما اشتغل الزر)</summary>
+              <div class="space-y-2 mt-2">            
+            <ol class="list-decimal list-inside text-xs text-slate-300 space-y-1.5 leading-relaxed">
+              <li>الاختصارات ← <strong>التحكم التلقائي</strong> ← <strong>+</strong> ← <strong>عند استلام إشعار</strong> ← اختر <strong>المحفظة</strong> و<strong>الرسائل</strong> وتطبيقات بنوكك ← <strong>تشغيل فوراً</strong>.</li>
+              
+              <li>أضف إجراء <strong>الحصول على محتويات URL</strong> والصق رابطك الخاص.</li>
+              <li>اضغط السهم بجانبه: الطريقة <strong>POST</strong>، ونص الطلب <strong>JSON</strong>، وأضف حقل <code>text</code> قيمته <strong>مدخلات الاختصار</strong> (Shortcut Input).</li>
+              <li>إذا طلعت العمليات باسم "عملية بنكية" بدل اسم المحل: أضف قبل الرابط إجراء <strong>Text</strong> فيه <strong>Shortcut Input › Title</strong> ثم سطر جديد ثم <strong>Shortcut Input › Body</strong>، واستخدمه بدل مدخلات الاختصار.</li>
+              <li>اختياري: إجراء <strong>الحصول على قيمة القاموس</strong> للمفتاح <code>message</code>، ثم <strong>إظهار إشعار</strong> بالنتيجة.</li>
+            </ol>
+            <div class="rounded-xl bg-[#0e1412] border border-[#1f2b27] p-3 space-y-1.5 text-xs text-slate-300 leading-relaxed">
+              <div class="font-semibold text-white">فلترة الرسائل (موصى بها)</div>
+              <p>عشان ما تطلع رسائلك الشخصية من الجوال، ضع إجراء <strong>If</strong> أول شي، وخل <strong>Get Contents of URL</strong> داخله:</p>
+              <p class="ltr-input text-[11px] text-emerald-200">If [Any] — Shortcut Input contains "ريال" / "SAR" / "SR"</p>
+              <p class="text-[11px] text-slate-400">لو الخيار <strong>Any</strong> ما ظهر، اكتفِ بشرط واحد: <code>contains</code> <code>ريال</code>. الخادم بعدها يتجاهل أي رسالة ما فيها كلمة بنكية (مثل «حوّل لي 50 ريال»)، ورموز التحقق والإعلانات، وما يحفظ منها شي.</p>
+            </div>
+              </div>
+            </details>
+            <details class="text-xs text-slate-300">
+              <summary class="cursor-pointer text-slate-200 font-semibold">أندرويد (Tasker أو MacroDroid)</summary>
+              <ol class="list-decimal list-inside space-y-1 mt-2 leading-relaxed">
+                <li>مشغّل: <strong>استلام رسالة</strong> أو <strong>إشعار</strong> من تطبيق البنك.</li>
+                <li>إجراء <strong>HTTP Request</strong>: POST للرابط الخاص، ونوع المحتوى <code>text/plain</code>، والجسم نص الرسالة (مثلاً <code>%SMSRB</code>).</li>
+              </ol>
+            </details>
+          </div>
+
+          <div id="siri-box" class="rounded-2xl bg-sky-500/5 border border-sky-400/30 p-4 space-y-3">
+            <div class="flex items-start gap-3">
+              <div class="w-9 h-9 rounded-xl bg-sky-500/15 text-sky-300 flex items-center justify-center shrink-0"><i data-lucide="sparkles" class="w-5 h-5"></i></div>
+              <div>
+                <h3 class="text-sm font-bold text-white">Siri وذكاء آبل (Apple Intelligence)</h3>
+                <p class="text-xs text-slate-400 mt-0.5 leading-relaxed">ذكاء آبل على جوالك يقرأ الرسائل اللي ما فهمها التطبيق، ويراجع صرفك ويقترح حدود جديدة للميزانية. التحليل على الجوال، والتطبيق يتحقق من النتيجة قبل ما يحفظها.</p>
+              </div>
+            </div>
+            <button id="btn-siri-setup" type="button" class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-bold">تجهيز روابط Siri</button>
+            <div id="siri-ready" class="hidden space-y-4">
+              <div class="space-y-2">
+                <h4 class="text-xs font-bold text-sky-200">١. ذكاء آبل يقرأ الرسائل الصعبة (إضافة على اختصار البنك)</h4>
+                <ol class="list-decimal list-inside text-xs text-slate-300 space-y-1.5 leading-relaxed ltr-steps">
+                  <li>بعد إجراء <strong>Get Contents of URL</strong> في اختصار البنك، أضف <strong>Get Dictionary Value</strong>: Key = <code>status</code>.</li>
+                  <li>أضف <strong>If</strong>: Dictionary Value <strong>is</strong> <code>pending</code>.</li>
+                  <li>داخل If: <strong>Use Model</strong> (On-Device). الصق التعليمات أدناه، ثم أضف بعدها <strong>Shortcut Input</strong>.</li>
+                  <li>بعده: <strong>Get Contents of URL</strong> برابط البنك نفسه، POST، JSON بحقلين: <code>text</code> = Shortcut Input، و<code>ai</code> = Response.</li>
+                </ol>
+                <div class="bg-[#0b0f0e] rounded-xl p-2.5 border border-[#1f2b27] space-y-1.5">
+                  <div class="flex items-center justify-between gap-2"><span class="text-[11px] text-slate-400">تعليمات Use Model</span><button type="button" data-copy-target="siri-msg-prompt" class="px-2 py-0.5 rounded bg-slate-700 text-white text-[11px]">نسخ</button></div>
+                  <pre id="siri-msg-prompt" class="text-[11px] text-slate-300 whitespace-pre-wrap ltr-input max-h-32 overflow-y-auto"></pre>
+                </div>
+              </div>
+              <div class="space-y-2">
+                <h4 class="text-xs font-bold text-sky-200">٢. اختصار "اضبط ميزانيتي" (تقوله لـ Siri)</h4>
+                <ol class="list-decimal list-inside text-xs text-slate-300 space-y-1.5 leading-relaxed">
+                  <li>اختصار جديد باسم <strong>اضبط ميزانيتي</strong>.</li>
+                  <li><strong>Get Contents of URL</strong> ← رابط الملخص (GET).</li>
+                  <li><strong>Get Dictionary Value</strong>: Key = <code>prompt</code>.</li>
+                  <li><strong>Use Model</strong> (On-Device أو Private Cloud Compute) ← الطلب: Dictionary Value.</li>
+                  <li><strong>Get Contents of URL</strong> ← رابط المعاينة، POST، JSON: <code>ai</code> = Response.</li>
+                  <li><strong>Get Dictionary Value</strong>: Key = <code>message</code> ← <strong>Show Alert</strong> بالقيمة، وخلّ <strong>Show Cancel Button</strong> شغّال.</li>
+                  <li><strong>Get Contents of URL</strong> ← رابط التطبيق، POST، JSON: <code>ai</code> = Response. (لو ضغطت Cancel ما يتغير شي)</li>
+                </ol>
+                <div class="space-y-1.5">
+                  <div class="bg-[#0b0f0e] rounded-xl p-2 border border-[#1f2b27] flex items-center justify-between gap-2"><span class="text-[11px] text-slate-400 shrink-0">الملخص</span><code id="siri-url-summary" class="text-[11px] text-sky-200 ltr-input overflow-x-auto whitespace-nowrap min-w-0"></code><button type="button" data-copy-target="siri-url-summary" class="px-2 py-0.5 rounded bg-slate-700 text-white text-[11px] shrink-0">نسخ</button></div>
+                  <div class="bg-[#0b0f0e] rounded-xl p-2 border border-[#1f2b27] flex items-center justify-between gap-2"><span class="text-[11px] text-slate-400 shrink-0">المعاينة</span><code id="siri-url-preview" class="text-[11px] text-sky-200 ltr-input overflow-x-auto whitespace-nowrap min-w-0"></code><button type="button" data-copy-target="siri-url-preview" class="px-2 py-0.5 rounded bg-slate-700 text-white text-[11px] shrink-0">نسخ</button></div>
+                  <div class="bg-[#0b0f0e] rounded-xl p-2 border border-[#1f2b27] flex items-center justify-between gap-2"><span class="text-[11px] text-slate-400 shrink-0">التطبيق</span><code id="siri-url-apply" class="text-[11px] text-sky-200 ltr-input overflow-x-auto whitespace-nowrap min-w-0"></code><button type="button" data-copy-target="siri-url-apply" class="px-2 py-0.5 rounded bg-slate-700 text-white text-[11px] shrink-0">نسخ</button></div>
+                </div>
+                <p class="text-[11px] text-slate-400">بعدها قل: "Hey Siri، اضبط ميزانيتي". وتقدر تسوي اختصار ثاني بس للخطوتين ٢ و٣ مع <strong>Speak Text</strong> للمفتاح <code>message</code> عشان يقول لك وين وصلت.</p>
+                <p class="text-[11px] text-slate-500">روابط Siri تقرأ ملخص صرفك وتعدّل الحدود فقط، وما تقدر تحذف شي. <button id="btn-siri-new" type="button" class="underline text-slate-300">إنشاء روابط جديدة</button> يوقف القديمة.</p>
+              </div>
+            </div>
+          </div>
+
+          <details class="rounded-xl bg-[#0e1412] border border-[#1f2b27] p-3 text-xs text-slate-300">
+            <summary class="cursor-pointer font-semibold text-slate-200">أجهزتك الأخرى والأمان</summary>
+            <div class="space-y-3 mt-3">
+              <div class="space-y-1">
+                <div class="text-slate-400">مفتاح الربط (لإضافة جهاز ثاني)</div>
+                <div class="flex items-center gap-2"><code id="host-key" class="flex-1 min-w-0 text-[11px] text-amber-200 ltr-input break-all"></code><button id="host-key-copy" type="button" class="px-2 py-0.5 rounded bg-slate-700 text-white text-[11px] shrink-0">نسخ</button></div>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button id="btn-new-inbox" type="button" class="px-3 py-1.5 rounded-lg bg-white/10 text-white">رابط اختصار جديد</button>
+                <button id="btn-rotate-key" type="button" class="px-3 py-1.5 rounded-lg bg-white/10 text-white">تغيير مفتاح الربط</button>
+                <button id="btn-unlink-device" type="button" class="px-3 py-1.5 rounded-lg bg-white/10 text-white">فصل هذا الجهاز</button>
+                <button id="btn-wipe-server" type="button" class="px-3 py-1.5 rounded-lg bg-rose-500/15 text-rose-300">حذف بياناتي من الخادم</button>
+              </div>
+            </div>
+          </details>
+        </div>
+
+        <div class="rounded-xl bg-[#0e1412] border border-[#1f2b27] p-3 text-xs text-slate-300 leading-relaxed">
+          <strong class="text-white">بدون اختصار؟</strong> انسخ رسائل البنك (حتى لو كانت عشر رسائل مرة وحدة) والصقها في تبويب "الرسائل والعمليات"، أو ارفع لقطة شاشة لمركز الإشعارات والمساعد يقرأها.
+        </div>
+      </div>
+    </section>
+  </main>
+  <div id="wizard-modal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-end sm:items-center justify-center p-3" role="dialog" aria-modal="true" aria-labelledby="wizard-title">
+    <form id="wizard-form" class="surface-card rounded-2xl w-full max-w-md max-h-[88vh] overflow-y-auto p-5 space-y-4" novalidate>
+      <div class="flex items-center justify-between gap-2">
+        <h2 id="wizard-title" class="text-base font-bold text-white">إعداد ميزانيتك</h2>
+        <span id="wizard-step" class="text-[11px] text-slate-400 num"></span>
+      </div>
+      <div class="w-full bg-white/10 rounded-full h-1.5 overflow-hidden"><div id="wizard-bar" class="h-full bg-emerald-400 rounded-full transition-all" style="width:0%"></div></div>
+      <div id="wizard-body" class="space-y-3"></div>
+      <p id="wizard-error" class="hidden text-xs text-rose-300"></p>
+      <div class="flex items-center justify-between gap-2 pt-1">
+        <button type="button" id="wizard-back" class="px-3 py-2 rounded-xl bg-white/10 text-white text-xs">رجوع</button>
+        <div class="flex gap-2">
+          <button type="button" id="wizard-skip" class="px-3 py-2 rounded-xl text-slate-400 text-xs">لاحقاً</button>
+          <button type="button" id="wizard-skip-step" class="hidden px-3 py-2 rounded-xl bg-white/10 text-white text-xs">تخطي</button>
+          <button type="submit" id="wizard-next" class="px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 text-xs font-bold">التالي</button>
+        </div>
+      </div>
+    </form>
+  </div>
+  <!-- A new alert slides in at the top, like a phone notification -->
+  <div id="note-pop" class="hidden fixed inset-x-3 z-50 mx-auto max-w-md surface-card rounded-2xl p-3 shadow-2xl space-y-2" style="top: calc(env(safe-area-inset-top, 0px) + 10px)" role="status" aria-live="polite"></div>
+  <!-- All alerts, from the bell -->
+  <div id="notes-modal" class="hidden fixed inset-0 z-50 bg-black/70 flex items-start sm:items-center justify-center p-3" role="dialog" aria-modal="true" aria-labelledby="notes-title">
+    <div class="surface-card rounded-2xl w-full max-w-md max-h-[85vh] overflow-y-auto p-4 space-y-3 mt-10 sm:mt-0">
+      <div class="flex items-center justify-between"><h2 id="notes-title" class="text-base font-bold text-white">التنبيهات</h2>
+        <button id="notes-prefs-btn" type="button" class="mr-auto ml-2 px-2.5 py-1 rounded-lg bg-white/10 text-white text-[11px]">⚙️ وش يجيني</button>
+        <button id="notes-close" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-white" aria-label="إغلاق"><i data-lucide="x" class="w-5 h-5"></i></button></div>
+      <div id="notes-list" class="space-y-2"></div>
+    </div>
+  </div>
+  <div id="settings-modal" class="hidden fixed inset-0 z-50 bg-black/70 flex items-end sm:items-center justify-center p-3" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <div class="surface-card rounded-2xl w-full max-w-md max-h-[85vh] overflow-y-auto p-4 space-y-4">
+      <div class="flex items-center justify-between"><h2 id="settings-title" class="text-base font-bold text-white">الإعدادات</h2>
+        <button id="settings-close" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-white" aria-label="إغلاق"><i data-lucide="x" class="w-5 h-5"></i></button></div>
+      <p class="text-xs text-slate-400">كل شي تقدر تعدّله أو تضيفه. اضغط على أي واحد ويوديك له. وأي شي أضفته فيه زر ✏️ أو «تعديل» جنبه.</p>
+      <div id="settings-list" class="space-y-4"></div>
+      <div id="review-box" class="hidden space-y-2"></div>
+      <div id="update-box" class="hidden space-y-2"></div>
+    </div>
+  </div>
+  <!-- Spending window: any day, week or month, for the general budget or an inner one -->
+  <div id="spend-modal" class="hidden fixed inset-0 z-40 bg-black/70 items-end sm:items-center justify-center p-2 sm:p-3" role="dialog" aria-modal="true" aria-labelledby="spend-title">
+    <div class="surface-card rounded-2xl w-full max-w-lg max-h-[92vh] overflow-y-auto p-4 space-y-3">
+      <div class="flex items-center justify-between gap-2"><h2 id="spend-title" class="text-base font-bold text-white">لوحة الصرف</h2>
+        <button id="spend-close" type="button" class="px-2 py-1 rounded-lg text-slate-400 hover:text-white text-lg leading-none" aria-label="إغلاق">✕</button></div>
+      <div id="spend-scopes" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1"></div>
+      <div id="spend-body" class="space-y-3"></div>
+    </div>
+  </div>
+  <div id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title"><div class="panel">
+    <div class="flex items-center justify-between gap-2 mb-4">
+      <button type="button" id="sheet-close" class="lux-pill">إغلاق</button>
+      <h2 id="sheet-title" class="text-base font-bold lux-ink truncate"></h2>
+      <span id="sheet-act" class="min-w-[72px] flex justify-end"></span>
+    </div>
+    <div id="sheet-body" class="space-y-4"></div>
+  </div></div>
+  <nav class="lux-nav" id="lux-nav" aria-label="التنقل">
+    <button type="button" data-nav="dashboard" class="on"><i data-lucide="house"></i>الرئيسية</button>
+    <button type="button" data-nav="sms"><i data-lucide="receipt-text"></i>العمليات</button>
+    <button type="button" data-nav="cats"><i data-lucide="layout-grid"></i>الفئات</button>
+    <button type="button" data-nav="wallet"><i data-lucide="gem"></i>الثروة</button>
+    <button type="button" data-nav="more"><i data-lucide="ellipsis"></i>المزيد</button>
+  </nav>
+  <button type="button" class="lux-fab" id="lux-fab" aria-label="إضافة عملية"><i data-lucide="plus"></i></button>
+  <footer class="text-center text-[11px] text-slate-500 pb-8 pt-2 space-y-0.5">
+    <div>ميزانيتي الذكية · © 2026 صالح الشمري. جميع الحقوق محفوظة.</div>
+  </footer>
+</div>
+
+<script src="/vendor/chart.umd.js"></script>
+<script src="/vendor/lucide.min.js"></script>
+<script type="module" src="/js/app.js"></script>
+
+
+</body>
+</html>
